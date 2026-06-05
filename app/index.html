@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sigorta &amp; Filo Takip — Yenerer / Panzercrom</title>
+
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Lucide -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<!-- Supabase JS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Fonts: IBM Plex (distinctive, tabular-friendly, professional) + Bricolage for brand -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['"IBM Plex Sans"', 'sans-serif'],
+          mono: ['"IBM Plex Mono"', 'monospace'],
+          brand: ['"Bricolage Grotesque"', 'sans-serif'],
+        },
+        colors: {
+          paper:   '#F6F4EE',
+          surface: '#FFFFFF',
+          ink:     '#1B1B18',
+          muted:   '#6E6C64',
+          faint:   '#9B9890',
+          line:    '#E6E3DA',
+          petrol:  '#0E5C5C',
+          petroldk:'#0A4444',
+          danger:  '#BE3B36',
+          warn:    '#C07A14',
+          ok:      '#2C7A57',
+        }
+      }
+    }
+  }
+</script>
+<style>
+  html { scroll-behavior: smooth; }
+  body { background-color:#F6F4EE; background-image:radial-gradient(#e9e6dc 0.5px, transparent 0.5px); background-size:22px 22px; }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:#d8d4c8; border-radius:10px; border:2px solid #F6F4EE; }
+  ::-webkit-scrollbar-thumb:hover { background:#c4c0b2; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  [x-cloak]{ display:none !important; }
+  .nav-active { background:#0E5C5C; color:#fff; }
+  .nav-active svg { color:#fff !important; }
+  .fade-in { animation: fadeIn .28s ease both; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
+  .row-in { animation: rowIn .3s ease both; }
+  @keyframes rowIn { from{opacity:0} to{opacity:1} }
+  dialog::backdrop { background:rgba(20,20,16,.45); backdrop-filter:blur(2px); }
+  dialog { border:none; padding:0; background:transparent; }
+  input,select,textarea { outline:none; }
+  input:focus,select:focus,textarea:focus { border-color:#0E5C5C; box-shadow:0 0 0 3px rgba(14,92,92,.12); }
+</style>
+</head>
+
+<body class="font-sans text-ink antialiased">
+
+<!-- ================= LOGIN OVERLAY ================= -->
+<div id="login-overlay" class="fixed inset-0 z-50 flex items-center justify-center px-4" style="background:#F6F4EE;background-image:radial-gradient(#e9e6dc 0.5px, transparent 0.5px);background-size:22px 22px;">
+  <div class="w-full max-w-sm bg-surface border border-line rounded-2xl shadow-xl p-7">
+    <div class="flex items-center gap-2.5 mb-5">
+      <div class="w-10 h-10 rounded-lg bg-petrol flex items-center justify-center text-white"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+      <div class="leading-tight">
+        <div class="font-brand font-bold text-base tracking-tight">Filo &amp; Sigorta Takip</div>
+        <div class="text-[11px] text-faint">Yenerer · Panzercrom</div>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-[12px] font-medium text-muted mb-1">Kullanıcı adı</label>
+        <input id="login-user" autocomplete="username" placeholder="admin" class="w-full px-3 py-2.5 text-sm border border-line rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-[12px] font-medium text-muted mb-1">Şifre</label>
+        <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" class="w-full px-3 py-2.5 text-sm border border-line rounded-lg" />
+      </div>
+      <div id="login-error" class="hidden text-[12px] text-danger bg-danger/5 border border-danger/15 rounded-lg px-3 py-2"></div>
+      <button id="login-btn" onclick="submitLogin()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-petrol text-white rounded-lg hover:bg-petroldk transition">
+        <i data-lucide="log-in" class="w-4 h-4"></i> Giriş yap
+      </button>
+    </div>
+    <div class="mt-4 text-[11px] text-faint text-center">Güvenli bağlantı · Supabase Auth</div>
+  </div>
+</div>
+
+<div id="app-shell" class="flex min-h-screen hidden">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="w-60 shrink-0 bg-surface border-r border-line flex flex-col fixed h-screen z-20">
+    <div class="px-5 pt-5 pb-4 border-b border-line">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-petrol flex items-center justify-center text-white shrink-0">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div class="leading-tight">
+          <div class="font-brand font-bold text-[15px] tracking-tight">Filo &amp; Sigorta</div>
+          <div class="text-[11px] text-faint">Yenerer · Panzercrom</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto" id="nav">
+      <!-- buttons injected -->
+    </nav>
+
+    <div class="px-3 py-3 border-t border-line">
+      <button data-route="ayarlar" class="navbtn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-muted hover:bg-paper transition">
+        <i data-lucide="settings" class="w-4 h-4 text-faint"></i> Ayarlar &amp; Rapor
+      </button>
+      <button onclick="doLogout()" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-muted hover:bg-paper transition">
+        <i data-lucide="log-out" class="w-4 h-4 text-faint"></i> Çıkış yap
+      </button>
+      <div class="px-3 pt-2 text-[10px] text-faint tnum" id="storage-mode">Supabase'e bağlı · bulut</div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="flex-1 ml-60 min-w-0">
+    <!-- topbar -->
+    <header class="sticky top-0 z-10 bg-paper/85 backdrop-blur border-b border-line">
+      <div class="px-7 py-3.5 flex items-center gap-4">
+        <div class="min-w-0">
+          <h1 id="page-title" class="font-brand font-bold text-xl tracking-tight truncate">Panel</h1>
+          <p id="page-sub" class="text-[12px] text-muted truncate">Genel durum ve yaklaşan yenilemeler</p>
+        </div>
+        <div class="ml-auto flex items-center gap-2">
+          <div class="relative hidden md:block">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-faint"></i>
+            <input id="global-search" placeholder="Plaka, acente, şirket ara…"
+              class="w-64 pl-9 pr-3 py-2 text-sm bg-surface border border-line rounded-lg placeholder:text-faint" />
+          </div>
+          <button id="primary-action"
+            class="hidden items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-petrol text-white rounded-lg hover:bg-petroldk transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> <span id="primary-action-label">Ekle</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="view" class="px-7 py-6"></div>
+  </main>
+</div>
+
+<!-- modal host -->
+<dialog id="modal" class="rounded-2xl">
+  <div class="w-[min(640px,92vw)] max-h-[88vh] overflow-y-auto bg-surface rounded-2xl border border-line shadow-2xl">
+    <div class="sticky top-0 bg-surface border-b border-line px-6 py-4 flex items-center justify-between z-10">
+      <h3 id="modal-title" class="font-brand font-bold text-lg">Başlık</h3>
+      <button onclick="closeModal()" class="text-faint hover:text-ink p-1 rounded-lg hover:bg-paper"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="modal-form" class="px-6 py-5 space-y-4"></form>
+    <div class="sticky bottom-0 bg-surface border-t border-line px-6 py-4 flex items-center justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-muted hover:bg-paper rounded-lg">Vazgeç</button>
+      <button type="button" id="modal-save" class="px-4 py-2 text-sm font-medium bg-petrol text-white rounded-lg hover:bg-petroldk">Kaydet</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- toast -->
+<div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-3 bg-ink text-white text-sm rounded-xl shadow-xl"></div>
+
+<script>
+/* ============================================================
+   SİGORTA & FİLO TAKİP — v2.0
+   Tek dosya · Vanilla JS · Supabase (Auth + Postgres) + otomatik mail
+   ============================================================ */
+
+/* ---------- 0. Yardımcılar ---------- */
+const $  = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const uid = ()=> (crypto.randomUUID ? crypto.randomUUID() : 'id_'+Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3));
+const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+// tarih: dahili 'YYYY-MM-DD', gösterim 'DD.MM.YYYY'
+function fmt(iso){ if(!iso) return '—'; const [y,m,d]=iso.split('-'); return `${d}.${m}.${y}`; }
+function today(){ const t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+function daysLeft(iso){ if(!iso) return null; const [y,m,d]=iso.split('-').map(Number); const t=new Date(y,m-1,d); return Math.round((t-today())/86400000); }
+function money(n){ if(n==null||n==='') return '—'; return Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₺'; }
+
+function toast(msg,icon='check'){ const t=$('#toast'); t.innerHTML=`<i data-lucide="${icon}" class="w-4 h-4"></i><span>${esc(msg)}</span>`; t.classList.remove('hidden'); t.classList.add('flex'); lucide.createIcons(); clearTimeout(t._t); t._t=setTimeout(()=>{t.classList.add('hidden');t.classList.remove('flex')},2400); }
+
+/* ---------- 1. Supabase bağlantısı + Depolama katmanı (Store) ----------
+   Veri Supabase Postgres'te. Bellek-içi ayna (Store.db) tutulur;
+   okuma senkron (render değişmez), yazma iyimser + arka planda Supabase'e gider. */
+const SB_URL = 'https://vrjlkvcycsiocrtkcvwh.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyamxrdmN5Y3Npb2NydGtjdndoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1NTk0MzksImV4cCI6MjA5NjEzNTQzOX0.cGMSF258Qk0pFucu_FNnOhS1IDVmuq90Ux2t1yyLq8w';
+let sb = null; // supabase client (boot'ta oluşturulur)
+
+// --- DB <-> uygulama alan eşlemesi ---
+const fromDB = {
+  araclar: r => ({ id:r.id, plaka:r.plaka, cins:r.cins, marka:r.marka, model:r.model, tescil:r.tescil, trafik:r.trafik, kasko:r.kasko, imm:r.imm, muayene:r.muayene }),
+  kiralik: r => ({ id:r.id, plaka:r.plaka, marka:r.marka, model:r.model, firma:r.firma, baslama:r.baslama, bitis:r.bitis, vade:r.vade, fiyat:r.fiyat, gps:r.gps, hgsYapildi:r.hgs_yapildi, hgsKaynak:r.hgs_kaynak, utts:r.utts, notlar:r.notlar, ekDurum:r.ek_durum, durum:r.durum, iade:r.iade||{gpsSokuldu:false,hgsIptal:false,uttsDemonte:false} }),
+  konut: r => ({ id:r.id, isim:r.isim, acente:r.acente, policeNo:r.police_no, sirket:r.sirket, baslama:r.baslama, bitis:r.bitis, tur:r.tur }),
+  sirket: r => ({ id:r.id, fabrika:r.fabrika, adres:r.adres, aciklama:r.aciklama, baslama:r.baslama, bitis:r.bitis }),
+};
+const toDB = {
+  araclar: a => ({ id:a.id, plaka:a.plaka, cins:a.cins||'', marka:a.marka||'', model:a.model||'', tescil:a.tescil||'', trafik:a.trafik||null, kasko:a.kasko||null, imm:a.imm||null, muayene:a.muayene||null }),
+  kiralik: k => ({ id:k.id, plaka:k.plaka, marka:k.marka||'', model:k.model||'', firma:k.firma||'', baslama:k.baslama||'', bitis:k.bitis||'', vade:k.vade||'', fiyat:(k.fiyat===''||k.fiyat==null)?null:Number(k.fiyat), gps:k.gps||'Yok', hgs_yapildi:!!k.hgsYapildi, hgs_kaynak:k.hgsKaynak||'Yok', utts:k.utts||'Yapılmadı', notlar:k.notlar||'', ek_durum:k.ekDurum||'', durum:k.durum||'Aktif', iade:k.iade||{gpsSokuldu:false,hgsIptal:false,uttsDemonte:false} }),
+  konut: k => ({ id:k.id, isim:k.isim, acente:k.acente||'', police_no:k.policeNo||'', sirket:k.sirket||'', baslama:k.baslama||'', bitis:k.bitis||'', tur:k.tur||'' }),
+  sirket: s => ({ id:s.id, fabrika:s.fabrika, adres:s.adres||'', aciklama:s.aciklama||'', baslama:s.baslama||'', bitis:s.bitis||'' }),
+};
+
+const Store = {
+  db: { araclar:[], kiralik:[], konut:[], sirket:[], settings:null },
+  async loadAll(){
+    const [a,k,ko,s,ay] = await Promise.all([
+      sb.from('araclar').select('*'),
+      sb.from('kiralik').select('*'),
+      sb.from('konut').select('*'),
+      sb.from('sirket').select('*'),
+      sb.from('ayarlar').select('data').eq('id',1).maybeSingle(),
+    ]);
+    if(a.error||k.error||ko.error||s.error){ throw (a.error||k.error||ko.error||s.error); }
+    this.db.araclar = (a.data||[]).map(fromDB.araclar).sort((x,y)=>(x.plaka||'').localeCompare(y.plaka||''));
+    this.db.kiralik = (k.data||[]).map(fromDB.kiralik);
+    this.db.konut   = (ko.data||[]).map(fromDB.konut);
+    this.db.sirket  = (s.data||[]).map(fromDB.sirket);
+    const d=DEFAULT_SETTINGS();
+    const sv=(ay.data && ay.data.data) ? ay.data.data : {};
+    this.db.settings = {...d, ...sv, leadTimes:{...d.leadTimes, ...(sv.leadTimes||{})}};
+  },
+  settings(){ return this.db.settings || (this.db.settings=DEFAULT_SETTINGS()); },
+  saveSettings(s){
+    this.db.settings={...this.db.settings,...s};
+    sb.from('ayarlar').update({ data:this.db.settings, updated_at:new Date().toISOString() }).eq('id',1)
+      .then(({error})=>{ if(error) toast('Ayar kaydedilemedi: '+error.message,'x'); });
+    return this.db.settings;
+  },
+  all(col){ return this.db[col] || []; },
+  get(col,id){ return (this.db[col]||[]).find(x=>x.id===id); },
+  upsert(col,item){
+    if(!item.id) item.id = uid();
+    const arr=this.db[col]; const i=arr.findIndex(x=>x.id===item.id);
+    if(i>=0) arr[i]=item; else arr.push(item);            // iyimser bellek-içi güncelleme
+    sb.from(col).upsert(toDB[col](item)).then(({error})=>{ if(error) toast('Kaydedilemedi: '+error.message,'x'); });
+    return item;
+  },
+  remove(col,id){
+    this.db[col]=this.db[col].filter(x=>x.id!==id);
+    sb.from(col).delete().eq('id',id).then(({error})=>{ if(error) toast('Silinemedi: '+error.message,'x'); });
+  },
+  export(){ return JSON.stringify(this.db,null,2); },
+};
+
+/* ---------- 1b. Rapor ayarları varsayılanı ---------- */
+function DEFAULT_SETTINGS(){
+  return {
+    enabled: true,
+    to: '',                 // ana alıcılar (virgülle)
+    cc: '',                 // CC (virgülle)
+    frequency: 'daily',     // 'daily' | 'everyN' | 'weekly'
+    everyNDays: 3,          // frequency==='everyN' için
+    weekday: 1,             // 0=Paz..6=Cmt (frequency==='weekly')
+    time: '09:00',          // gönderim saati (otomasyon okur)
+    windowDays: 60,         // panel radarı için bilgilendirme penceresi
+    // kategori bazlı bildirim eşikleri (gün kala bildirim başlar)
+    leadTimes: {
+      trafik: 7,            // Trafik sigortası — 1 hafta
+      kasko: 7,             // Kasko — 1 hafta
+      imm: 7,               // İhtiyari Mali Mesuliyet — 1 hafta
+      muayene: 30,          // Muayene — 1 ay
+      kiralikSozlesme: 60,  // Kiralık sözleşme bitişi — 2 ay
+      konut: 30,            // Konut — 1 ay
+      sirket: 30,           // İşyeri — 1 ay
+    },
+    equipmentAlerts: true,  // GPS/HGS/UTTS takılana kadar bildir
+    includeIade: true,      // filo iade işlemlerini ekle
+    senderName: 'Yenerer · Panzercrom Filo & Sigorta',
+    appUrl: '',             // mailde "uygulamayı indir/aç" bağlantısı
+  };
+}
+const LEAD_META = [
+  ['trafik','Trafik Sigortası','shield'],
+  ['kasko','Kasko','car-front'],
+  ['imm','İhtiyari Mali Mesuliyet','file-text'],
+  ['muayene','Muayene','clipboard-check'],
+  ['kiralikSozlesme','Kiralık Sözleşme Bitişi','key-round'],
+  ['konut','Konut Sigortası','home'],
+  ['sirket','İşyeri Sigortası','factory'],
+];
+
+/* ---------- 2. Seed verisi (sheet'lerden çıkarıldı) ---------- */
+function SEED(){
+  // özmal araçlar: poliçeler araca gömülü
+  const araclar = [
+    {plaka:'35ANV205',cins:'TRANSİT TOURNEO CUSTOM',marka:'FORD',model:'2012',tescil:'FO901810'},
+    {plaka:'35CIZ863',cins:'A3 LİMOUSİNE',marka:'AUDI',model:'2024',tescil:'HP066251'},
+    {plaka:'35AZE355',cins:'TIGUAN',marka:'VOLKSWAGEN',model:'2021',tescil:'HP390240'},
+    {plaka:'35AAJ934',cins:'520İ',marka:'BMW',model:'2017',tescil:'HP390239'},
+    {plaka:'35CFM701',cins:'V90 CROSS COUNTRY',marka:'VOLVO',model:'2023',tescil:'HJ141587'},
+    {plaka:'35AYK978',cins:'SCALA',marka:'SKODA',model:'2020',tescil:'FO901907'},
+    {plaka:'35CMS877',cins:'R 1300 GS',marka:'BMW',model:'2025',tescil:'HT641150'},
+    {plaka:'35EY202', cins:'3008',marka:'PEUGEOT',model:'2019',tescil:'FO901816'},
+    {plaka:'35SY035', cins:'Q8 55 E-TRON',marka:'AUDI',model:'2023',tescil:'GT543134'},
+    {plaka:'35AJU219',cins:'CLIO',marka:'RENAULT',model:'2019',tescil:'FO901817'},
+    {plaka:'35BRE540',cins:'NPR 75 E5 TRUCK UZUN 10 TON',marka:'ISUZU',model:'2015',tescil:'GO551854'},
+    {plaka:'35AFS133',cins:'QASHQAI 1.6 DCI PLA.PRE. XTRON',marka:'NISSAN',model:'2016',tescil:'FO901814'},
+    {plaka:'35AJU216',cins:'CLIO',marka:'RENAULT',model:'2019',tescil:'FO901906'},
+    {plaka:'35AJU220',cins:'CLIO',marka:'RENAULT',model:'2019',tescil:'FO901818'},
+    {plaka:'35ATG041',cins:'FIAT EGEA',marka:'FIAT',model:'2020',tescil:'FL073901'},
+    {plaka:'16LAE52', cins:'MOTOSİKLET-İki Tekerli',marka:'YAMAHA',model:'2015',tescil:'FU962318'},
+    {plaka:'35CGR464',cins:'DUCATO SERVİS',marka:'FIAT',model:'2022',tescil:''},
+  ].map(a=>({id:uid(),...a, trafik:null,kasko:null,imm:null,muayene:null}));
+
+  const byPlate = p => araclar.find(a=>a.plaka===p);
+
+  // Trafik
+  const trafik = {
+    '35ANV205':{acente:'403003-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ',baslama:'2026-03-18',bitis:'2027-03-19',policeNo:'150252905',sbm:'731887421',sirket:'AXA SİGORTA ANONİM ŞİRKETİ'},
+    '35CIZ863':{acente:'400599-ERT GROUP SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-25',bitis:'2026-12-25',policeNo:'100000489597093',sbm:'803445949',sirket:'QUİCK SİGORTA ANONİM ŞİRKETİ'},
+    '35AZE355':{acente:'HOWDEN ACP SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2025-08-06',bitis:'2026-08-06',policeNo:'311000470181896',sbm:'766232363',sirket:'SOMPO SİGORTA A.Ş'},
+    '35AAJ934':{acente:'48008-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ',baslama:'2026-02-28',bitis:'2027-02-28',policeNo:'811353723',sbm:'726986703',sirket:'TÜRKİYE SİGORTA ANONİM ŞİRKETİ'},
+    '35CFM701':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-09-09',bitis:'2026-09-09',policeNo:'1021062640817',sbm:'774638288',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ'},
+    '35AYK978':{acente:'11929-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ',baslama:'2025-07-02',bitis:'2026-07-02',policeNo:'405985100',sbm:'757176001',sirket:'AK SİGORTA ANONİM ŞİRKETİ'},
+    '35CMS877':{acente:'CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2026-05-07',bitis:'2027-05-07',policeNo:'1231532726',sbm:'743561445',sirket:'ANADOLU ANONİM TÜRK SİGORTA ŞİRKETİ'},
+    '35EY202':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2026-05-31',bitis:'2027-05-31',policeNo:'948947095',sbm:'749336927',sirket:'TÜRKİYE SİGORTA ANONİM ŞİRKETİ'},
+    '35SY035':{acente:'120022-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ',baslama:'2025-12-19',bitis:'2026-12-19',policeNo:'100000485726740',sbm:'801535622',sirket:'QUİCK SİGORTA ANONİM ŞİRKETİ'},
+    '35AJU219':{acente:'400599-ERT GROUP SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-20',bitis:'2026-12-20',policeNo:'100000485809209',sbm:'801573076',sirket:'QUİCK SİGORTA ANONİM ŞİRKETİ'},
+    '35BRE540':{acente:'700047-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ',baslama:'2025-07-26',bitis:'2026-07-26',policeNo:'311000459970900',sbm:'762437652',sirket:'SOMPO SİGORTA ANONİM ŞİRKETİ'},
+    '35AFS133':{acente:'120022-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ',baslama:'2025-12-24',bitis:'2026-12-24',policeNo:'100000488737230',sbm:'802962283',sirket:'TÜRKİYE SİGORTA ANONİM ŞİRKETİ'},
+    '35AJU216':{acente:'6002787-ERT GROUP SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-20',bitis:'2026-12-20',policeNo:'906437375',sbm:'801583232',sirket:'TÜRKİYE SİGORTA ANONİM ŞİRKETİ'},
+    '35AJU220':{acente:'400599-ERT GROUP SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-20',bitis:'2026-12-20',policeNo:'100000485805230',sbm:'801571927',sirket:'QUİCK SİGORTA ANONİM ŞİRKETİ'},
+    '35ATG041':{acente:'400599-ERT GROUP SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-25',bitis:'2026-12-25',policeNo:'100000485493258',sbm:'803493979',sirket:'QUİCK SİGORTA ANONİM ŞİRKETİ'},
+    '16LAE52':{acente:'120022-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ',baslama:'2025-12-11',bitis:'2026-12-11',policeNo:'100000479806773',sbm:'798951149',sirket:'QUİCK SİGORTA ANONİM ŞİRKETİ'},
+    '35CGR464':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2026-02-24',bitis:'2027-02-24',policeNo:'1021063614826',sbm:'819651217',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ'},
+  };
+  // Kasko
+  const kasko = {
+    '35ANV205':{acente:'59480457-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2026-03-18',bitis:'2027-03-19',policeNo:'554040039',sbm:'731566590',sirket:'AXA SİGORTA ANONİM ŞİRKETİ'},
+    '35CIZ863':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-25',bitis:'2026-12-25',policeNo:'1021063337453',sbm:'803441876',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ'},
+    '35AZE355':{acente:'HOWDEN ACP SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2025-08-06',bitis:'2026-08-06',policeNo:'333000022955540',sbm:'',sirket:'SOMPO SİGORTA A.Ş'},
+    '35AAJ934':{acente:'HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2026-02-28',bitis:'2027-02-28',policeNo:'1309049648',sbm:'726983289',sirket:'RAY SİGORTA ANONİM ŞİRKETİ'},
+    '35CFM701':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-09-10',bitis:'2026-09-10',policeNo:'1021062640373',sbm:'774604188',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ'},
+    '35AYK978':{acente:'48008-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2025-07-01',bitis:'2026-07-01',policeNo:'848296919',sbm:'757200477',sirket:'TÜRKİYE SİGORTA ANONİM ŞİRKETİ'},
+    '35CMS877':{acente:'324731-İZMİR ZİRVE SİGORTA ARACILIK HİZMETLERİ',baslama:'',bitis:'',policeNo:'1199732525',sbm:'743486026',sirket:'ANADOLU ANONİM TÜRK SİGORTA ŞİRKETİ'},
+    '35EY202':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2026-05-31',bitis:'2027-05-31',policeNo:'677066068',sbm:'749470160',sirket:'AXA SİGORTA ANONİM ŞİRKETİ'},
+    '35SY035':{acente:'340067-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2025-12-19',bitis:'2026-12-19',policeNo:'1660923825',sbm:'801566423',sirket:'ANADOLU ANONİM TÜRK SİGORTA ŞİRKETİ'},
+    '35AJU219':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-20',bitis:'2026-12-20',policeNo:'1021063295680',sbm:'801585626',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ'},
+    '35BRE540':{acente:'6707-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2025-08-29',bitis:'2026-08-29',policeNo:'2000223651121',sbm:'772088382',sirket:'HDI SİGORTA ANONİM ŞİRKETİ'},
+    '35AFS133':{acente:'3084-HOWDEN SİGORTA VE REASÜRANS BROKERLİĞİ A.Ş.',baslama:'2025-12-24',bitis:'2026-12-24',policeNo:'1478084267',sbm:'802973466',sirket:'RAY SİGORTA A.Ş.'},
+    '35AJU216':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-20',bitis:'2026-12-20',policeNo:'1021063295672',sbm:'801585407',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ'},
+    '35AJU220':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-20',bitis:'2026-12-20',policeNo:'1021063295661',sbm:'801584279',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ'},
+    '35ATG041':{acente:'415460-İZMİR ZİRVE SİGORTA ARACILIK HİZMETLERİ',baslama:'2025-12-25',bitis:'2026-12-25',policeNo:'333000025998174',sbm:'803487801',sirket:'SOMPO SİGORTA ANONİM ŞİRKETİ'},
+    '35CGR464':{acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',baslama:'2026-03-18',bitis:'2027-03-18',policeNo:'63818837',sbm:'',sirket:'AXA SİGORTA ANONİM ŞİRKETİ'},
+  };
+  // Muayene
+  const muayene = {
+    '35ANV205':{baslama:'2024-08-14',bitis:'2026-08-14',ilk:false},
+    '35CIZ863':{baslama:'',bitis:'2027-11-22',ilk:true},
+    '35AZE355':{baslama:'2026-06-03',bitis:'2028-06-03',ilk:false},
+    '35AAJ934':{baslama:'2024-07-31',bitis:'2026-07-31',ilk:false},
+    '35CFM701':{baslama:'2026-03-11',bitis:'2028-03-11',ilk:false},
+    '35AYK978':{baslama:'2026-05-11',bitis:'2028-05-11',ilk:false},
+    '35CMS877':{baslama:'',bitis:'2028-01-20',ilk:true},
+    '35EY202':{baslama:'2026-05-11',bitis:'2028-05-11',ilk:false},
+    '35SY035':{baslama:'',bitis:'2026-11-06',ilk:true},
+    '35AJU219':{baslama:'2024-07-19',bitis:'2026-07-20',ilk:false},
+    '35BRE540':{baslama:'2025-07-30',bitis:'2026-07-30',ilk:false},
+    '35AFS133':{baslama:'2025-07-25',bitis:'2027-07-26',ilk:false},
+    '35AJU216':{baslama:'2024-07-08',bitis:'2026-07-08',ilk:false},
+    '35AJU220':{baslama:'2024-07-08',bitis:'2026-07-08',ilk:false},
+    '35ATG041':{baslama:'2024-12-31',bitis:'2026-12-31',ilk:false},
+    '35CGR464':{baslama:'',bitis:'2026-11-13',ilk:false},
+  };
+  Object.entries(trafik).forEach(([p,v])=>{ const a=byPlate(p); if(a) a.trafik=v; });
+  Object.entries(kasko).forEach(([p,v])=>{ const a=byPlate(p); if(a) a.kasko=v; });
+  Object.entries(muayene).forEach(([p,v])=>{ const a=byPlate(p); if(a) a.muayene=v; });
+
+  // kiralık araçlar (aktif)
+  const mk=(o)=>({id:uid(),durum:'Aktif',iade:{gpsSokuldu:false,hgsIptal:false,uttsDemonte:false},notlar:'',ekDurum:'',...o});
+  const kiralik = [
+    mk({plaka:'34 NNJ 768',marka:'Dacia',model:'Jogger',firma:'VDF Filo',baslama:'2025-07-18',bitis:'2028-07-18',vade:'36 Ay',fiyat:46630,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'34 NNJ 801',marka:'Dacia',model:'Jogger',firma:'VDF Filo',baslama:'2025-07-18',bitis:'2028-07-19',vade:'36 Ay',fiyat:46630,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'34 NNJ 784',marka:'Dacia',model:'Jogger',firma:'VDF Filo',baslama:'2025-07-18',bitis:'2028-07-20',vade:'36 Ay',fiyat:46630,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'34 NFS 348',marka:'Hyundai',model:'i20',firma:'VDF Filo',baslama:'2025-05-08',bitis:'2029-05-08',vade:'48 Ay',fiyat:34105,gps:'Yok',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'34 NFS 368',marka:'Hyundai',model:'i20',firma:'VDF Filo',baslama:'2025-05-08',bitis:'2029-05-08',vade:'48 Ay',fiyat:34105,gps:'Yok',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'34 NFS 387',marka:'Hyundai',model:'i20',firma:'VDF Filo',baslama:'2025-05-08',bitis:'2029-05-08',vade:'48 Ay',fiyat:34105,gps:'Yok',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'34 NFS 238',marka:'Hyundai',model:'i20',firma:'VDF Filo',baslama:'2025-05-08',bitis:'2029-05-08',vade:'48 Ay',fiyat:34105,gps:'Yok',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'35 CGK 478',marka:'Opel',model:'Corsa',firma:'Osmanlı Filo',baslama:'2024-12-05',bitis:'2026-11-05',vade:'24 Ay',fiyat:40200,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Banka (Ziraat 5001)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'35 CHS 238',marka:'Opel',model:'Corsa',firma:'Osmanlı Filo',baslama:'2024-12-05',bitis:'2026-11-05',vade:'24 Ay',fiyat:40200,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Banka (Ziraat 5001)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'35 CHJ 966',marka:'Opel',model:'Corsa',firma:'Osmanlı Filo',baslama:'2024-12-05',bitis:'2026-11-05',vade:'24 Ay',fiyat:40200,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Banka (Ziraat 5001)',utts:'Montaj Yapıldı'}),
+    mk({plaka:'34 PAB 514',marka:'Hyundai',model:'i20',firma:'VDF Filo',baslama:'2025-11-04',bitis:'2028-11-04',vade:'36 Ay',fiyat:33450,gps:'Yok',hgsYapildi:true,hgsKaynak:'Filo (VDF Filo)',utts:'Yapılmadı',ekDurum:'12.11.2025 teslim'}),
+    mk({plaka:'35 CIP 590',marka:'Dacia',model:'Jogger',firma:'Osmanlı Filo',baslama:'',bitis:'2026-12-01',vade:'',fiyat:39000,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Banka (Ziraat 5001)',utts:'Montaj Yapıldı'}),
+    // sözleşmesi bitenler (log)
+    mk({plaka:'35 BPK 677',marka:'Dacia',model:'Jogger',firma:'Osmanlı Filo',baslama:'',bitis:'2025-07-01',vade:'',fiyat:40000,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Banka (Ziraat 5001)',utts:'Montaj Yapıldı',durum:'Bitti',notlar:'Sözleşmesi bitmiştir. GPS sökülmelidir. HGS iptal edilmelidir. UTTS Demonte edilmelidir.',ekDurum:'Geçici olarak kazalı servis yerine kullanılmaktadır.'}),
+    mk({plaka:'35 BPK 771',marka:'Dacia',model:'Jogger',firma:'Osmanlı Filo',baslama:'',bitis:'2025-07-01',vade:'',fiyat:40000,gps:'Mevcut',hgsYapildi:true,hgsKaynak:'Banka (Ziraat 5001)',utts:'Montaj Yapıldı',durum:'Bitti',notlar:'Sözleşmesi bitmiştir. GPS sökülmelidir. HGS iptal edilmelidir. UTTS Demonte edilmelidir.',ekDurum:'Geçici olarak kazalı servis yerine kullanılmaktadır.'}),
+  ];
+
+  const konut = [
+    {id:uid(),isim:'ÖNDER YENERER',acente:'6662-CNY SİGORTA ARACILIK HİZMETLERİ',policeNo:'0001-0110-07107486',sirket:'ALLİANZ SİGORTA ANONİM ŞİRKETİ',baslama:'2026-05-21',bitis:'2027-05-21',tur:'KONUT (YUVAM) SİGORTASI'},
+    {id:uid(),isim:'ÖNDER YENERER',acente:'ZİRAAT BANKASI',policeNo:'59172107',sirket:'TÜRKİYE SİGORTA ANONİM ŞİRKETİ',baslama:'2026-06-04',bitis:'2027-06-04',tur:'DASK DOĞAL AFET SİGORTASI'},
+  ];
+
+  const sirket = [
+    {id:uid(),adres:'10010 Sokak No:6',fabrika:'Merkez Fabrika',aciklama:'',baslama:'2025-08-29',bitis:'2026-08-29'},
+    {id:uid(),adres:'10005 Sokak No:34',fabrika:'Eski Fabrika',aciklama:'Boş, Kirada (Sadece Bina Sigortası)',baslama:'2025-08-29',bitis:'2026-08-29'},
+    {id:uid(),adres:'10006 Sokak No:3',fabrika:'İmalat Fabrika',aciklama:'',baslama:'2025-11-07',bitis:'2026-11-07'},
+  ];
+
+  return { araclar, kiralik, konut, sirket, settings: DEFAULT_SETTINGS() };
+}
+
+/* ---------- 3. Durum / renk yardımcıları ---------- */
+function statusOf(iso){ // yenileme durumu
+  const d = daysLeft(iso);
+  if(d==null) return {key:'none',label:'Tarih yok',cls:'bg-paper text-faint',dot:'bg-faint'};
+  if(d<0)   return {key:'expired',label:`${Math.abs(d)} gün geçti`,cls:'bg-danger/10 text-danger',dot:'bg-danger'};
+  if(d<=30) return {key:'soon',label:`${d} gün kaldı`,cls:'bg-danger/10 text-danger',dot:'bg-danger'};
+  if(d<=60) return {key:'warn',label:`${d} gün kaldı`,cls:'bg-warn/10 text-warn',dot:'bg-warn'};
+  return {key:'ok',label:`${d} gün`,cls:'bg-ok/10 text-ok',dot:'bg-ok'};
+}
+function pill(text,cls){ return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${cls}">${text}</span>`; }
+function badgeYesNo(ok,yes='Evet',no='Hayır'){ return ok?pill(yes,'bg-ok/10 text-ok'):pill(no,'bg-danger/10 text-danger'); }
+
+/* ---------- 4. Yenileme radarı: tüm bitiş tarihlerini topla ---------- */
+function collectRenewals(){
+  const out=[];
+  Store.all('araclar').forEach(a=>{
+    [['Trafik','trafik'],['Kasko','kasko'],['İMM','imm'],['Muayene','muayene']].forEach(([lbl,k])=>{
+      const p=a[k]; if(p&&p.bitis) out.push({kategori:'Özmal',tur:lbl,leadKey:k,baslik:a.plaka,alt:`${a.marka} ${a.cins}`.trim(),bitis:p.bitis,extra:p.sirket||'',route:`arac/${a.id}`});
+    });
+  });
+  Store.all('kiralik').filter(k=>k.durum==='Aktif').forEach(k=>{
+    if(k.bitis) out.push({kategori:'Kiralık',tur:'Sözleşme',leadKey:'kiralikSozlesme',baslik:k.plaka,alt:`${k.marka} ${k.model} · ${k.firma}`,bitis:k.bitis,extra:k.firma,route:'kiralik'});
+  });
+  Store.all('konut').forEach(k=>{ if(k.bitis) out.push({kategori:'Konut',tur:k.tur,leadKey:'konut',baslik:k.isim,alt:k.sirket,bitis:k.bitis,extra:k.policeNo,route:'konut'}); });
+  Store.all('sirket').forEach(s=>{ if(s.bitis) out.push({kategori:'Şirket',tur:'İşyeri',leadKey:'sirket',baslik:s.fabrika,alt:s.adres,bitis:s.bitis,extra:s.aciklama,route:'sirket'}); });
+  return out.sort((a,b)=> (a.bitis||'').localeCompare(b.bitis||''));
+}
+
+/* ---------- 4b. Bildirim mantığı (kategori-bazlı eşik + ekipman) ---------- */
+function leadFor(key){ const lt=Store.settings().leadTimes||{}; return Number(lt[key]) || 0; }
+// bir yenileme "bildirim veriyor mu": kalan gün <= kategori eşiği (geçmişler dahil)
+function isFiring(item){ const d=daysLeft(item.bitis); return d!=null && d <= leadFor(item.leadKey); }
+function activeRenewalAlerts(){ return collectRenewals().filter(isFiring); }
+
+// ekipman bekleyen aktif kiralıklar (takılana kadar)
+function equipmentPending(){
+  if(!Store.settings().equipmentAlerts) return [];
+  const out=[];
+  Store.all('kiralik').filter(k=>k.durum==='Aktif').forEach(k=>{
+    const eksik=[];
+    if(k.gps==='Yok') eksik.push('GPS');
+    if(!k.hgsYapildi || k.hgsKaynak==='Yok') eksik.push('HGS');
+    if(k.utts==='Yapılmadı') eksik.push('UTTS');
+    if(eksik.length) out.push({id:k.id,plaka:k.plaka,firma:k.firma,arac:`${k.marka} ${k.model}`.trim(),eksik,ekDurum:k.ekDurum||''});
+  });
+  return out;
+}
+function alertCount(){ return activeRenewalAlerts().length + equipmentPending().length; }
+
+/* ============================================================
+   5. ROUTER & RENDER
+   ============================================================ */
+const ROUTES = [
+  {id:'panel',   label:'Panel',            icon:'layout-dashboard', sub:'Genel durum ve yaklaşan yenilemeler'},
+  {id:'bildirim',label:'Bildirimler',      icon:'bell',             sub:'Eşiği geçen yenilemeler ve takılmayı bekleyen ekipmanlar'},
+  {id:'araclar', label:'Özmal Araçlar',    icon:'car',              sub:'Sigorta · Kasko · İMM · Muayene takibi'},
+  {id:'kiralik', label:'Kiralık Araçlar',  icon:'key-round',        sub:'Osmanlı & VDF · Sözleşme ve ekipman takibi'},
+  {id:'konut',   label:'Konut Sigortaları',icon:'home',             sub:'Konut & DASK poliçeleri'},
+  {id:'sirket',  label:'Şirket Sigortaları',icon:'factory',         sub:'İşyeri / fabrika sigortaları'},
+  {id:'rapor',   label:'Rapor & Mail',     icon:'mail',             sub:'Günlük özet raporu oluştur ve gönder'},
+];
+
+let state = { route:'panel', search:'', kiralikTab:'Tümü', aracTab:'trafik' };
+
+function buildNav(){
+  const nav=$('#nav');
+  const n=alertCount();
+  nav.innerHTML = ROUTES.map(r=>{
+    const badge = (r.id==='bildirim' && n>0) ? `<span class="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-danger text-white text-[11px] font-semibold tnum">${n}</span>` : '';
+    return `<button data-route="${r.id}" class="navbtn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-muted hover:bg-paper transition">
+      <i data-lucide="${r.icon}" class="w-4 h-4 text-faint"></i> ${r.label}${badge}
+    </button>`;
+  }).join('');
+}
+
+function go(route){
+  const [base,arg]=route.split('/');
+  state.route = route;
+  // sidebar highlight
+  $$('.navbtn').forEach(b=>{ b.classList.toggle('nav-active', b.dataset.route===base); });
+  const meta = ROUTES.find(r=>r.id===base);
+  if(meta){ $('#page-title').textContent=meta.label; $('#page-sub').textContent=meta.sub; }
+  if(base==='arac'){ $('#page-title').textContent='Araç Detayı'; $('#page-sub').textContent='Poliçe ve muayene kayıtları'; }
+  if(base==='ayarlar'){ $('#page-title').textContent='Ayarlar & Yedek'; $('#page-sub').textContent='Veri yedekleme ve Firebase bağlantısı'; }
+  configurePrimary(base);
+  const v=$('#view'); v.classList.remove('fade-in'); void v.offsetWidth; v.classList.add('fade-in');
+  ({ panel:renderPanel, araclar:renderAraclar, arac:()=>renderAracDetay(arg), kiralik:renderKiralik,
+     konut:renderKonut, sirket:renderSirket, rapor:renderRapor, ayarlar:renderAyarlar, bildirim:renderBildirim }[base]||renderPanel)();
+  buildNav();           // rozet sayısını tazele
+  $$('.navbtn').forEach(b=>{ b.classList.toggle('nav-active', b.dataset.route===base); }); // vurguyu yeniden uygula
+  lucide.createIcons();
+  window.scrollTo(0,0);
+}
+
+function configurePrimary(base){
+  const btn=$('#primary-action'), lbl=$('#primary-action-label');
+  const map={ araclar:'Yeni Araç', kiralik:'Yeni Kiralık', konut:'Yeni Konut Poliçesi', sirket:'Yeni İşyeri' };
+  if(map[base]){ btn.classList.remove('hidden'); btn.classList.add('flex'); lbl.textContent=map[base];
+    btn.onclick=()=>({ araclar:()=>formArac(), kiralik:()=>formKiralik(), konut:()=>formKonut(), sirket:()=>formSirket() }[base])();
+  } else { btn.classList.add('hidden'); btn.classList.remove('flex'); }
+}
+
+/* ---------- PANEL ---------- */
+function renderPanel(){
+  const ren = collectRenewals();
+  const soon = ren.filter(r=>{const d=daysLeft(r.bitis); return d!=null && d>=0 && d<=30;});
+  const warn = ren.filter(r=>{const d=daysLeft(r.bitis); return d!=null && d>30 && d<=60;});
+  const exp  = ren.filter(r=>{const d=daysLeft(r.bitis); return d!=null && d<0;});
+  const ozmal=Store.all('araclar').length;
+  const kAktif=Store.all('kiralik').filter(k=>k.durum==='Aktif').length;
+  const kBitti=Store.all('kiralik').filter(k=>k.durum==='Bitti').length;
+
+  const card=(label,val,icon,tone)=>`
+    <div class="bg-surface border border-line rounded-xl p-4 flex items-center gap-3.5">
+      <div class="w-10 h-10 rounded-lg ${tone} flex items-center justify-center shrink-0"><i data-lucide="${icon}" class="w-5 h-5"></i></div>
+      <div><div class="text-2xl font-semibold tnum leading-none">${val}</div><div class="text-[12px] text-muted mt-1">${label}</div></div>
+    </div>`;
+
+  const radarRow = r=>{ const st=statusOf(r.bitis); return `
+    <tr class="border-t border-line hover:bg-paper/60 cursor-pointer row-in" onclick="go('${r.route}')">
+      <td class="px-3 py-2.5">${pill(r.kategori, r.kategori==='Özmal'?'bg-petrol/10 text-petrol':r.kategori==='Kiralık'?'bg-ink/8 text-ink':'bg-paper text-muted')}</td>
+      <td class="px-3 py-2.5 text-[12px] text-muted whitespace-nowrap">${esc(r.tur)}</td>
+      <td class="px-3 py-2.5 font-medium whitespace-nowrap">${esc(r.baslik)}</td>
+      <td class="px-3 py-2.5 text-[12px] text-muted truncate max-w-[220px]">${esc(r.alt||'')}</td>
+      <td class="px-3 py-2.5 tnum whitespace-nowrap">${fmt(r.bitis)}</td>
+      <td class="px-3 py-2.5 whitespace-nowrap">${pill(st.label, st.cls)}</td>
+    </tr>`; };
+
+  $('#view').innerHTML = `
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+      ${card('Süresi geçen','<span class="text-danger">'+exp.length+'</span>','alert-triangle','bg-danger/10 text-danger')}
+      ${card('30 gün içinde','<span class="text-danger">'+soon.length+'</span>','clock-alert','bg-danger/10 text-danger')}
+      ${card('31–60 gün','<span class="text-warn">'+warn.length+'</span>','clock','bg-warn/10 text-warn')}
+      ${card('Özmal araç',ozmal,'car','bg-petrol/10 text-petrol')}
+      ${card('Kiralık (aktif)',kAktif+(kBitti?` <span class="text-faint text-base">+${kBitti}</span>`:''),'key-round','bg-ink/8 text-ink')}
+    </div>
+
+    <div class="bg-surface border border-line rounded-xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-line flex items-center gap-2">
+        <i data-lucide="radar" class="w-4 h-4 text-petrol"></i>
+        <h2 class="font-brand font-bold">Yenileme Radarı</h2>
+        <span class="text-[12px] text-muted">· en yakın bitiş tarihine göre</span>
+        <div class="ml-auto flex items-center gap-3 text-[11px] text-muted">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-danger"></span>≤30g</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-warn"></span>≤60g</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-ok"></span>uzak</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+            <th class="px-3 py-2 font-semibold">Kategori</th><th class="px-3 py-2 font-semibold">Tür</th>
+            <th class="px-3 py-2 font-semibold">Kayıt</th><th class="px-3 py-2 font-semibold">Detay</th>
+            <th class="px-3 py-2 font-semibold">Bitiş</th><th class="px-3 py-2 font-semibold">Durum</th>
+          </tr></thead>
+          <tbody>${ren.length?ren.map(radarRow).join(''):`<tr><td colspan="6" class="px-3 py-10 text-center text-faint">Kayıt yok</td></tr>`}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+/* ---------- BİLDİRİMLER ---------- */
+function renderBildirim(){
+  const alerts=activeRenewalAlerts();
+  const eq=equipmentPending();
+  const eqOn=Store.settings().equipmentAlerts;
+
+  const aRow=r=>{ const st=statusOf(r.bitis); const lead=leadFor(r.leadKey); return `
+    <tr class="border-t border-line hover:bg-paper/60 cursor-pointer row-in" onclick="go('${r.route}')">
+      <td class="px-3 py-2.5">${pill(r.kategori, r.kategori==='Özmal'?'bg-petrol/10 text-petrol':r.kategori==='Kiralık'?'bg-ink/8 text-ink':'bg-paper text-muted')}</td>
+      <td class="px-3 py-2.5 text-[12px] text-muted whitespace-nowrap">${esc(r.tur)}</td>
+      <td class="px-3 py-2.5 font-medium whitespace-nowrap">${esc(r.baslik)}</td>
+      <td class="px-3 py-2.5 text-[12px] text-muted truncate max-w-[220px]">${esc(r.alt||'')}</td>
+      <td class="px-3 py-2.5 tnum text-[12px] whitespace-nowrap">${fmt(r.bitis)}</td>
+      <td class="px-3 py-2.5 whitespace-nowrap">${pill(st.label, st.cls)}</td>
+      <td class="px-3 py-2.5 text-[11px] text-faint whitespace-nowrap">eşik: ${lead}g</td>
+    </tr>`; };
+
+  const eqChip=t=>`<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-danger/10 text-danger">${t} takılmadı</span>`;
+  const eRow=e=>`
+    <tr class="border-t border-line hover:bg-paper/60 row-in">
+      <td class="px-3 py-2.5 font-semibold whitespace-nowrap">${esc(e.plaka)}</td>
+      <td class="px-3 py-2.5 text-[13px]">${esc(e.arac)}<div class="text-[11px] text-muted">${esc(e.firma)}</div></td>
+      <td class="px-3 py-2.5"><div class="flex flex-wrap gap-1">${e.eksik.map(eqChip).join('')}</div></td>
+      <td class="px-3 py-2.5 text-[12px] text-muted max-w-[220px] truncate">${esc(e.ekDurum)}</td>
+      <td class="px-3 py-2.5 text-right whitespace-nowrap">
+        <button onclick="formKiralik('${e.id}')" class="text-[12px] font-medium text-petrol hover:bg-petrol/5 px-2.5 py-1 rounded-lg">Takıldı olarak işle</button>
+      </td>
+    </tr>`;
+
+  $('#view').innerHTML=`
+    <div class="grid sm:grid-cols-3 gap-3 mb-5">
+      <div class="bg-surface border border-line rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-lg bg-danger/10 text-danger flex items-center justify-center"><i data-lucide="bell-ring" class="w-5 h-5"></i></div>
+        <div><div class="text-2xl font-semibold tnum leading-none">${alerts.length+eq.length}</div><div class="text-[12px] text-muted mt-1">Toplam aktif bildirim</div></div>
+      </div>
+      <div class="bg-surface border border-line rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-lg bg-warn/10 text-warn flex items-center justify-center"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div>
+        <div><div class="text-2xl font-semibold tnum leading-none">${alerts.length}</div><div class="text-[12px] text-muted mt-1">Yenileme bildirimi</div></div>
+      </div>
+      <div class="bg-surface border border-line rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-lg bg-ink/8 text-ink flex items-center justify-center"><i data-lucide="cable" class="w-5 h-5"></i></div>
+        <div><div class="text-2xl font-semibold tnum leading-none">${eq.length}</div><div class="text-[12px] text-muted mt-1">Ekipman bekleyen</div></div>
+      </div>
+    </div>
+
+    <div class="bg-surface border border-line rounded-xl overflow-hidden mb-5">
+      <div class="px-4 py-3 border-b border-line flex items-center gap-2">
+        <i data-lucide="calendar-clock" class="w-4 h-4 text-warn"></i>
+        <h2 class="font-brand font-bold">Yenileme Bildirimleri</h2>
+        <span class="text-[12px] text-muted">· kategori eşiğini geçenler</span>
+        <a onclick="go('ayarlar')" class="ml-auto text-[12px] text-petrol hover:underline cursor-pointer flex items-center gap-1"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Eşikleri düzenle</a>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm">
+        <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+          <th class="px-3 py-2 font-semibold">Kategori</th><th class="px-3 py-2 font-semibold">Tür</th><th class="px-3 py-2 font-semibold">Kayıt</th>
+          <th class="px-3 py-2 font-semibold">Detay</th><th class="px-3 py-2 font-semibold">Bitiş</th><th class="px-3 py-2 font-semibold">Durum</th><th class="px-3 py-2 font-semibold">Eşik</th>
+        </tr></thead>
+        <tbody>${alerts.length?alerts.map(aRow).join(''):`<tr><td colspan="7" class="px-3 py-8 text-center text-faint">Eşiği geçen yenileme yok.</td></tr>`}</tbody>
+      </table></div>
+    </div>
+
+    <div class="bg-surface border border-line rounded-xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-line flex items-center gap-2">
+        <i data-lucide="cable" class="w-4 h-4 text-petrol"></i>
+        <h2 class="font-brand font-bold">Ekipman Bildirimleri</h2>
+        <span class="text-[12px] text-muted">· GPS / HGS / UTTS takılana kadar</span>
+        ${eqOn?'':pill('Kapalı','bg-paper text-faint')}
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm">
+        <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+          <th class="px-3 py-2 font-semibold">Plaka</th><th class="px-3 py-2 font-semibold">Araç</th><th class="px-3 py-2 font-semibold">Eksik Ekipman</th>
+          <th class="px-3 py-2 font-semibold">Ek Durum</th><th></th>
+        </tr></thead>
+        <tbody>${eq.length?eq.map(eRow).join(''):`<tr><td colspan="5" class="px-3 py-8 text-center text-faint">${eqOn?'Tüm aktif kiralıkların ekipmanı tamam.':'Ekipman bildirimleri Ayarlar bölümünden kapalı.'}</td></tr>`}</tbody>
+      </table></div>
+    </div>`;
+}
+
+/* ---------- ÖZMAL ARAÇLAR ---------- */
+function renderAraclar(){
+  const q=state.search.toLowerCase();
+  let list=Store.all('araclar');
+  if(q) list=list.filter(a=>JSON.stringify(a).toLowerCase().includes(q));
+
+  const nextBitis=a=>{ const ds=[a.trafik,a.kasko,a.imm,a.muayene].filter(p=>p&&p.bitis).map(p=>p.bitis).sort(); return ds[0]||''; };
+  const polCell=(p)=>{ if(!p||!p.bitis) return `<span class="text-faint text-[12px]">—</span>`; const st=statusOf(p.bitis); return `<span class="tnum text-[12px]">${fmt(p.bitis)}</span> ${pill(st.label.replace(' kaldı',''),st.cls)}`; };
+
+  const row=a=>`
+    <tr class="border-t border-line hover:bg-paper/60 cursor-pointer row-in" onclick="go('arac/${a.id}')">
+      <td class="px-3 py-2.5 font-semibold whitespace-nowrap">${esc(a.plaka)}</td>
+      <td class="px-3 py-2.5 text-[13px]"><div class="font-medium">${esc(a.marka)}</div><div class="text-[11px] text-muted truncate max-w-[180px]">${esc(a.cins)}</div></td>
+      <td class="px-3 py-2.5 tnum text-[12px] text-muted">${esc(a.model)}</td>
+      <td class="px-3 py-2.5">${polCell(a.trafik)}</td>
+      <td class="px-3 py-2.5">${polCell(a.kasko)}</td>
+      <td class="px-3 py-2.5">${polCell(a.muayene)}</td>
+      <td class="px-3 py-2.5 text-right"><i data-lucide="chevron-right" class="w-4 h-4 text-faint inline"></i></td>
+    </tr>`;
+
+  $('#view').innerHTML=`
+    <div class="bg-surface border border-line rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+            <th class="px-3 py-2 font-semibold">Plaka</th><th class="px-3 py-2 font-semibold">Araç</th>
+            <th class="px-3 py-2 font-semibold">Yıl</th><th class="px-3 py-2 font-semibold">Trafik</th>
+            <th class="px-3 py-2 font-semibold">Kasko</th><th class="px-3 py-2 font-semibold">Muayene</th><th></th>
+          </tr></thead>
+          <tbody>${list.length?list.map(row).join(''):`<tr><td colspan="7" class="px-3 py-10 text-center text-faint">Araç yok — sağ üstten ekleyin</td></tr>`}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderAracDetay(id){
+  const a=Store.get('araclar',id);
+  if(!a){ go('araclar'); return; }
+  const tabs=[['trafik','Trafik','shield'],['kasko','Kasko','car-front'],['imm','İMM','file-text'],['muayene','Muayene','clipboard-check']];
+  const active=state.aracTab;
+
+  const polView=(k)=>{
+    const p=a[k];
+    if(k==='muayene'){
+      if(!p) return emptyPol('Muayene kaydı yok','Muayene ekle',`formMuayene('${a.id}')`);
+      const st=statusOf(p.bitis);
+      return `<div class="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+        ${kv('Başlama',fmt(p.baslama))}${kv('Bitiş',`<span class="tnum">${fmt(p.bitis)}</span> ${pill(st.label,st.cls)}`)}
+        ${kv('İlk muayene', p.ilk?pill('Evet','bg-petrol/10 text-petrol'):'<span class="text-muted">Hayır</span>')}
+      </div>${polActions(`formMuayene('${a.id}')`,`delPol('${a.id}','muayene')`)}`;
+    }
+    if(!p) return emptyPol('Poliçe kaydı yok','Poliçe ekle',`formPolice('${a.id}','${k}')`);
+    const st=statusOf(p.bitis);
+    return `<div class="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+      ${kv('Acente',esc(p.acente)||'—')}${kv('Şirket',esc(p.sirket)||'—')}
+      ${kv('Başlama',fmt(p.baslama))}${kv('Bitiş',`<span class="tnum">${fmt(p.bitis)}</span> ${pill(st.label,st.cls)}`)}
+      ${kv('Poliçe No',`<span class="tnum">${esc(p.policeNo)||'—'}</span>`)}${kv('SBM Tramer',`<span class="tnum">${esc(p.sbm)||'—'}</span>`)}
+    </div>${polActions(`formPolice('${a.id}','${k}')`,`delPol('${a.id}','${k}')`)}`;
+  };
+
+  $('#view').innerHTML=`
+    <button onclick="go('araclar')" class="flex items-center gap-1.5 text-sm text-muted hover:text-ink mb-4"><i data-lucide="arrow-left" class="w-4 h-4"></i> Araçlara dön</button>
+    <div class="grid lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-1">
+        <div class="bg-surface border border-line rounded-xl p-5">
+          <div class="flex items-start justify-between">
+            <div class="w-12 h-12 rounded-xl bg-petrol/10 text-petrol flex items-center justify-center"><i data-lucide="car" class="w-6 h-6"></i></div>
+            <button onclick="formArac('${a.id}')" class="text-faint hover:text-petrol p-1.5 rounded-lg hover:bg-paper"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+          </div>
+          <div class="mt-3 text-xl font-brand font-bold">${esc(a.plaka)}</div>
+          <div class="text-sm text-muted">${esc(a.marka)} · ${esc(a.cins)}</div>
+          <div class="mt-4 pt-4 border-t border-line grid grid-cols-2 gap-y-3 text-sm">
+            ${kv('Model yılı',`<span class="tnum">${esc(a.model)||'—'}</span>`)}
+            ${kv('Tescil seri',`<span class="tnum">${esc(a.tescil)||'—'}</span>`)}
+          </div>
+          <button onclick="delArac('${a.id}')" class="mt-5 w-full flex items-center justify-center gap-1.5 text-[12px] text-danger hover:bg-danger/5 py-2 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Aracı sil</button>
+        </div>
+      </div>
+      <div class="lg:col-span-2">
+        <div class="bg-surface border border-line rounded-xl overflow-hidden">
+          <div class="flex border-b border-line">
+            ${tabs.map(([k,l,ic])=>`<button onclick="state.aracTab='${k}';go('arac/${a.id}')" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-3 text-sm font-medium border-b-2 transition ${active===k?'border-petrol text-petrol':'border-transparent text-muted hover:text-ink'}"><i data-lucide="${ic}" class="w-4 h-4"></i> ${l}</button>`).join('')}
+          </div>
+          <div class="p-5">${polView(active)}</div>
+        </div>
+      </div>
+    </div>`;
+}
+function kv(k,v){ return `<div><div class="text-[11px] uppercase tracking-wide text-faint">${k}</div><div class="mt-0.5">${v}</div></div>`; }
+function emptyPol(msg,btn,fn){ return `<div class="text-center py-8"><div class="text-faint text-sm mb-3">${msg}</div><button onclick="${fn}" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-petrol text-white rounded-lg hover:bg-petroldk"><i data-lucide="plus" class="w-4 h-4"></i> ${btn}</button></div>`; }
+function polActions(edit,del){ return `<div class="mt-5 pt-4 border-t border-line flex gap-2"><button onclick="${edit}" class="flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium border border-line rounded-lg hover:bg-paper"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Düzenle</button><button onclick="${del}" class="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-danger hover:bg-danger/5 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Sil</button></div>`; }
+
+/* ---------- KİRALIK ARAÇLAR ---------- */
+function renderKiralik(){
+  const q=state.search.toLowerCase();
+  const tabs=['Tümü','Osmanlı Filo','VDF Filo','Sözleşmesi Bitenler'];
+  let list=Store.all('kiralik');
+  if(state.kiralikTab==='Sözleşmesi Bitenler') list=list.filter(k=>k.durum==='Bitti');
+  else { list=list.filter(k=>k.durum==='Aktif'); if(state.kiralikTab!=='Tümü') list=list.filter(k=>k.firma===state.kiralikTab); }
+  if(q) list=list.filter(k=>JSON.stringify(k).toLowerCase().includes(q));
+
+  const count=(t)=>{ if(t==='Sözleşmesi Bitenler') return Store.all('kiralik').filter(k=>k.durum==='Bitti').length;
+    let l=Store.all('kiralik').filter(k=>k.durum==='Aktif'); if(t!=='Tümü') l=l.filter(k=>k.firma===t); return l.length; };
+
+  const eqDot=(ok,lbl)=>`<span class="inline-flex items-center gap-1 text-[11px]"><span class="w-1.5 h-1.5 rounded-full ${ok?'bg-ok':'bg-danger'}"></span>${lbl}</span>`;
+
+  const rowActive=k=>{ const st=statusOf(k.bitis); return `
+    <tr class="border-t border-line hover:bg-paper/60 cursor-pointer row-in" onclick="formKiralik('${k.id}')">
+      <td class="px-3 py-2.5 font-semibold whitespace-nowrap">${esc(k.plaka)}</td>
+      <td class="px-3 py-2.5 text-[13px]"><div class="font-medium">${esc(k.marka)} ${esc(k.model)}</div><div class="text-[11px] text-muted">${esc(k.firma)} · ${esc(k.vade)||'—'}</div></td>
+      <td class="px-3 py-2.5 tnum text-[12px] whitespace-nowrap">${fmt(k.bitis)} ${pill(st.label.replace(' kaldı',''),st.cls)}</td>
+      <td class="px-3 py-2.5 tnum text-[12px]">${money(k.fiyat)}</td>
+      <td class="px-3 py-2.5">
+        <div class="flex flex-col gap-0.5">
+          ${eqDot(k.gps==='Mevcut','GPS '+esc(k.gps))}
+          ${eqDot(k.hgsYapildi,'HGS '+(k.hgsYapildi?esc(k.hgsKaynak):'Yok'))}
+          ${eqDot(k.utts==='Montaj Yapıldı','UTTS '+esc(k.utts))}
+        </div>
+      </td>
+      <td class="px-3 py-2.5 text-[12px] text-muted truncate max-w-[160px]">${esc(k.ekDurum||'')}</td>
+      <td class="px-3 py-2.5 text-right whitespace-nowrap">
+        <button onclick="event.stopPropagation();bitirKiralik('${k.id}')" class="text-[11px] text-muted hover:text-danger px-2 py-1 rounded hover:bg-paper">Sözleşmeyi bitir</button>
+      </td>
+    </tr>`; };
+
+  const rowBitti=k=>{ const i=k.iade||{}; const allDone=i.gpsSokuldu&&i.hgsIptal&&i.uttsDemonte; return `
+    <tr class="border-t border-line align-top row-in">
+      <td class="px-3 py-3 font-semibold whitespace-nowrap">${esc(k.plaka)}<div class="text-[11px] text-muted font-normal">${esc(k.marka)} ${esc(k.model)}</div></td>
+      <td class="px-3 py-3 text-[12px] text-muted whitespace-nowrap">${esc(k.firma)}<div class="tnum">bitiş ${fmt(k.bitis)}</div></td>
+      <td class="px-3 py-3">
+        <div class="space-y-1.5">
+          ${iadeCheck(k.id,'gpsSokuldu',i.gpsSokuldu,'GPS söküldü')}
+          ${iadeCheck(k.id,'hgsIptal',i.hgsIptal,'HGS iptal edildi')}
+          ${iadeCheck(k.id,'uttsDemonte',i.uttsDemonte,'UTTS demonte edildi')}
+        </div>
+      </td>
+      <td class="px-3 py-3">${allDone?pill('İade tamam','bg-ok/10 text-ok'):pill('İşlem bekliyor','bg-warn/10 text-warn')}</td>
+      <td class="px-3 py-3 text-[12px] text-muted max-w-[260px]">${esc(k.ekDurum||'')}</td>
+      <td class="px-3 py-3 text-right whitespace-nowrap">
+        <button onclick="formKiralik('${k.id}')" class="text-faint hover:text-petrol p-1.5 rounded-lg hover:bg-paper"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+        <button onclick="reaktifKiralik('${k.id}')" class="text-[11px] text-muted hover:text-petrol px-2 py-1 rounded hover:bg-paper">Geri al</button>
+      </td>
+    </tr>`; };
+
+  const isBitti = state.kiralikTab==='Sözleşmesi Bitenler';
+  $('#view').innerHTML=`
+    <div class="flex items-center gap-1 mb-4 border-b border-line">
+      ${tabs.map(t=>`<button onclick="state.kiralikTab='${t}';go('kiralik')" class="px-3.5 py-2.5 text-sm font-medium border-b-2 -mb-px transition ${state.kiralikTab===t?'border-petrol text-petrol':'border-transparent text-muted hover:text-ink'}">${t} <span class="text-[11px] text-faint">(${count(t)})</span></button>`).join('')}
+    </div>
+    <div class="bg-surface border border-line rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          ${isBitti?`
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+            <th class="px-3 py-2 font-semibold">Plaka</th><th class="px-3 py-2 font-semibold">Firma / Bitiş</th>
+            <th class="px-3 py-2 font-semibold">İade Kontrol Listesi</th><th class="px-3 py-2 font-semibold">Durum</th>
+            <th class="px-3 py-2 font-semibold">Ek Durum</th><th></th></tr></thead>
+          <tbody>${list.length?list.map(rowBitti).join(''):empt(6)}</tbody>`
+          :`
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+            <th class="px-3 py-2 font-semibold">Plaka</th><th class="px-3 py-2 font-semibold">Araç</th>
+            <th class="px-3 py-2 font-semibold">Sözleşme Bitiş</th><th class="px-3 py-2 font-semibold">KDV'siz Fiyat</th>
+            <th class="px-3 py-2 font-semibold">Ekipman</th><th class="px-3 py-2 font-semibold">Ek Durum</th><th></th></tr></thead>
+          <tbody>${list.length?list.map(rowActive).join(''):empt(7)}</tbody>`}
+        </table>
+      </div>
+    </div>`;
+}
+function empt(c){ return `<tr><td colspan="${c}" class="px-3 py-10 text-center text-faint">Kayıt yok</td></tr>`; }
+function iadeCheck(id,field,val,label){
+  return `<label class="flex items-center gap-2 text-[13px] cursor-pointer select-none">
+    <input type="checkbox" ${val?'checked':''} onchange="toggleIade('${id}','${field}',this.checked)" class="w-4 h-4 rounded border-line text-petrol accent-petrol">
+    <span class="${val?'text-ok line-through/0':'text-muted'}">${label}</span></label>`;
+}
+function toggleIade(id,field,checked){ const k=Store.get('kiralik',id); k.iade=k.iade||{}; k.iade[field]=checked; Store.upsert('kiralik',k); toast(checked?'İşaretlendi':'Kaldırıldı'); go('kiralik'); }
+function bitirKiralik(id){ if(!confirm('Sözleşme bitti olarak işaretlensin mi? Araç "Sözleşmesi Bitenler" listesine taşınır.'))return; const k=Store.get('kiralik',id); k.durum='Bitti'; if(!k.notlar) k.notlar='Sözleşmesi bitmiştir. GPS sökülmelidir. HGS iptal edilmelidir. UTTS Demonte edilmelidir.'; Store.upsert('kiralik',k); toast('Sözleşme bitirildi'); state.kiralikTab='Sözleşmesi Bitenler'; go('kiralik'); }
+function reaktifKiralik(id){ const k=Store.get('kiralik',id); k.durum='Aktif'; Store.upsert('kiralik',k); toast('Aktife alındı'); go('kiralik'); }
+
+/* ---------- KONUT ---------- */
+function renderKonut(){
+  const q=state.search.toLowerCase();
+  let list=Store.all('konut'); if(q) list=list.filter(k=>JSON.stringify(k).toLowerCase().includes(q));
+  const row=k=>{ const st=statusOf(k.bitis); return `
+    <tr class="border-t border-line hover:bg-paper/60 cursor-pointer row-in" onclick="formKonut('${k.id}')">
+      <td class="px-3 py-2.5 font-semibold whitespace-nowrap">${esc(k.isim)}</td>
+      <td class="px-3 py-2.5">${pill(esc(k.tur),'bg-petrol/10 text-petrol')}</td>
+      <td class="px-3 py-2.5 text-[13px]">${esc(k.sirket)}</td>
+      <td class="px-3 py-2.5 text-[12px] text-muted truncate max-w-[200px]">${esc(k.acente)}</td>
+      <td class="px-3 py-2.5 tnum text-[12px]">${esc(k.policeNo)}</td>
+      <td class="px-3 py-2.5 tnum text-[12px] whitespace-nowrap">${fmt(k.bitis)} ${pill(st.label.replace(' kaldı',''),st.cls)}</td>
+      <td class="px-3 py-2.5 text-right"><button onclick="event.stopPropagation();delGeneric('konut','${k.id}')" class="text-faint hover:text-danger p-1.5 rounded-lg hover:bg-paper"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+    </tr>`; };
+  $('#view').innerHTML=`<div class="bg-surface border border-line rounded-xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+      <th class="px-3 py-2 font-semibold">İsim</th><th class="px-3 py-2 font-semibold">Tür</th><th class="px-3 py-2 font-semibold">Şirket</th>
+      <th class="px-3 py-2 font-semibold">Acente</th><th class="px-3 py-2 font-semibold">Poliçe No</th><th class="px-3 py-2 font-semibold">Bitiş</th><th></th></tr></thead>
+    <tbody>${list.length?list.map(row).join(''):empt(7)}</tbody></table></div></div>`;
+}
+
+/* ---------- ŞİRKET ---------- */
+function renderSirket(){
+  const q=state.search.toLowerCase();
+  let list=Store.all('sirket'); if(q) list=list.filter(s=>JSON.stringify(s).toLowerCase().includes(q));
+  const row=s=>{ const st=statusOf(s.bitis); return `
+    <tr class="border-t border-line hover:bg-paper/60 cursor-pointer row-in" onclick="formSirket('${s.id}')">
+      <td class="px-3 py-2.5 font-semibold whitespace-nowrap">${esc(s.fabrika)}</td>
+      <td class="px-3 py-2.5 text-[13px]">${esc(s.adres)}</td>
+      <td class="px-3 py-2.5 text-[12px] text-muted max-w-[260px]">${esc(s.aciklama||'')}</td>
+      <td class="px-3 py-2.5 tnum text-[12px] whitespace-nowrap">${fmt(s.baslama)}</td>
+      <td class="px-3 py-2.5 tnum text-[12px] whitespace-nowrap">${fmt(s.bitis)} ${pill(st.label.replace(' kaldı',''),st.cls)}</td>
+      <td class="px-3 py-2.5 text-right"><button onclick="event.stopPropagation();delGeneric('sirket','${s.id}')" class="text-faint hover:text-danger p-1.5 rounded-lg hover:bg-paper"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+    </tr>`; };
+  $('#view').innerHTML=`<div class="bg-surface border border-line rounded-xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-faint bg-paper/60">
+      <th class="px-3 py-2 font-semibold">Fabrika</th><th class="px-3 py-2 font-semibold">Adres</th><th class="px-3 py-2 font-semibold">Açıklama</th>
+      <th class="px-3 py-2 font-semibold">Başlama</th><th class="px-3 py-2 font-semibold">Bitiş</th><th></th></tr></thead>
+    <tbody>${list.length?list.map(row).join(''):empt(6)}</tbody></table></div></div>`;
+}
+
+/* ---------- RAPOR & MAIL ---------- */
+// rapor verisini ayarlara göre topla
+function reportData(){
+  const s=Store.settings();
+  const ren=activeRenewalAlerts();   // kategori-bazlı eşiği geçen yenilemeler
+  const equip = s.equipmentAlerts ? equipmentPending() : [];
+  const iade = s.includeIade ? Store.all('kiralik').filter(k=>k.durum==='Bitti').filter(k=>{const i=k.iade||{};return !(i.gpsSokuldu&&i.hgsIptal&&i.uttsDemonte);}) : [];
+  return {ren,equip,iade,s};
+}
+const WD=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+function freqText(s){
+  if(s.frequency==='daily') return `Her gün · ${s.time}`;
+  if(s.frequency==='everyN') return `${s.everyNDays} günde bir · ${s.time}`;
+  if(s.frequency==='weekly') return `Her ${WD[s.weekday]} · ${s.time}`;
+  return s.time;
+}
+function nextSend(s){
+  const now=new Date(); const [h,m]=(s.time||'09:00').split(':').map(Number);
+  let d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m);
+  if(s.frequency==='weekly'){ let add=(s.weekday-d.getDay()+7)%7; if(add===0&&d<=now)add=7; d.setDate(d.getDate()+add); }
+  else { if(d<=now) d.setDate(d.getDate()+(s.frequency==='everyN'?(Number(s.everyNDays)||1):1)); }
+  return d.toLocaleString('tr-TR',{weekday:'long',day:'2-digit',month:'long',hour:'2-digit',minute:'2-digit'});
+}
+
+function renderRapor(){
+  const {ren,equip,iade,s}=reportData();
+
+  $('#view').innerHTML=`
+    <div class="grid lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-1 space-y-4">
+        <div class="bg-surface border border-line rounded-xl p-5">
+          <h2 class="font-brand font-bold mb-1">Rapor Gönderimi</h2>
+          <p class="text-[13px] text-muted mb-4">Kategori eşiğini geçen yenilemeler${s.equipmentAlerts?', bekleyen ekipmanlar':''}${s.includeIade?' ve filo iadeleri':''}. Eşikler ve alıcılar Ayarlar'dan düzenlenir.</p>
+          <div class="space-y-2 mb-4 text-[13px]">
+            <div class="flex justify-between gap-3"><span class="text-faint">Kime</span><span class="font-medium text-right">${esc(s.to)||'<span class="text-danger">tanımsız</span>'}</span></div>
+            ${s.cc?`<div class="flex justify-between gap-3"><span class="text-faint">CC</span><span class="text-right">${esc(s.cc)}</span></div>`:''}
+            <div class="flex justify-between gap-3"><span class="text-faint">Sıklık</span><span class="font-medium">${esc(freqText(s))}</span></div>
+          </div>
+          <button onclick="copyHTML()" class="w-full flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-medium bg-petrol text-white rounded-lg hover:bg-petroldk"><i data-lucide="clipboard-copy" class="w-4 h-4"></i> HTML maili kopyala</button>
+          <p class="text-[11px] text-faint mt-1.5 mb-3 leading-snug">Kopyala → Gmail/Outlook'ta yeni mail → yapıştır (Ctrl+V). Tasarım korunur.</p>
+          <button onclick="openReport()" class="w-full flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-medium border border-line rounded-lg hover:bg-paper"><i data-lucide="external-link" class="w-4 h-4"></i> Sekmede aç / PDF yazdır</button>
+          <button onclick="mailtoReport()" class="w-full mt-2 flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-medium border border-line rounded-lg hover:bg-paper"><i data-lucide="mail" class="w-4 h-4"></i> Mail taslağı aç (düz metin)</button>
+        </div>
+        <div class="bg-petrol/5 border border-petrol/15 rounded-xl p-4 text-[12px] text-petroldk leading-relaxed">
+          <div class="flex items-center gap-1.5 font-semibold mb-1.5"><i data-lucide="clock" class="w-4 h-4"></i> Sıradaki otomatik gönderim</div>
+          <div class="tnum">${esc(nextSend(s))}</div>
+          <div class="mt-2 text-petroldk/80">Otomatik gönderim sunucu tarafı (Apps Script / Cloud Functions) ister; bu config'i okur. Ayarlar → Otomasyon adımlarına bakın.</div>
+        </div>
+      </div>
+      <div class="lg:col-span-2">
+        <div class="bg-surface border border-line rounded-xl p-3">
+          <div class="flex items-center gap-2 px-2 pb-2">
+            <span class="text-[11px] uppercase tracking-wide text-faint">Mail Önizleme</span>
+            <span class="ml-auto text-[11px] text-muted">${ren.length} yenileme · ${equip.length} ekipman · ${iade.length} iade</span>
+          </div>
+          <iframe id="rep-frame" class="w-full rounded-lg border border-line bg-white" style="height:62vh" srcdoc="${esc(buildReportHTML())}"></iframe>
+        </div>
+      </div>
+    </div>`;
+}
+
+// e-posta istemcileri için: tablo tabanlı + satır-içi stil + web-güvenli font
+function buildReportHTML(){
+  const {ren,equip,iade,s}=reportData();
+  const C={ink:'#1B1B18',muted:'#6E6C64',faint:'#9B9890',line:'#E6E3DA',paper:'#F6F4EE',petrol:'#0E5C5C',petroldk:'#0A4444',danger:'#BE3B36',warn:'#C07A14',ok:'#2C7A57'};
+  const dStr=new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  const tone=iso=>{const d=daysLeft(iso); if(d==null)return{bg:'#F6F4EE',fg:C.faint,lbl:'—'}; if(d<0)return{bg:'#FBEAE9',fg:C.danger,lbl:Math.abs(d)+' gün geçti'}; if(d<=30)return{bg:'#FBEAE9',fg:C.danger,lbl:d+' gün kaldı'}; if(d<=60)return{bg:'#FBF1E0',fg:C.warn,lbl:d+' gün kaldı'}; return{bg:'#E7F2EC',fg:C.ok,lbl:d+' gün'};};
+  const catColor={'Özmal':C.petrol,'Kiralık':C.ink,'Konut':'#7A5C2E','Şirket':'#3A5A7A'};
+
+  const exp=ren.filter(r=>daysLeft(r.bitis)<0).length;
+  const soon=ren.filter(r=>{const d=daysLeft(r.bitis);return d>=0&&d<=30;}).length;
+  const warn=ren.filter(r=>{const d=daysLeft(r.bitis);return d>30&&d<=60;}).length;
+
+  const chip=(n,lbl,col)=>`<td align="center" style="padding:0 4px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${col}12;border:1px solid ${col}33;border-radius:10px;"><tr><td align="center" style="padding:12px 6px;"><div style="font:700 24px/1 Arial,Helvetica,sans-serif;color:${col};">${n}</div><div style="font:400 11px/1.3 Arial,Helvetica,sans-serif;color:${C.muted};padding-top:5px;">${lbl}</div></td></tr></table></td>`;
+
+  const section=cat=>{
+    const g=ren.filter(r=>r.kategori===cat); if(!g.length) return '';
+    const col=catColor[cat]||C.petrol;
+    const rows=g.map(r=>{const t=tone(r.bitis);return `
+      <tr>
+        <td style="padding:10px 12px;border-bottom:1px solid ${C.line};border-left:3px solid ${t.fg};">
+          <div style="font:700 14px/1.2 Arial,Helvetica,sans-serif;color:${C.ink};">${esc(r.baslik)}</div>
+          <div style="font:400 12px/1.4 Arial,Helvetica,sans-serif;color:${C.muted};padding-top:2px;">${esc(r.tur)} · ${esc(r.alt||'')}</div>
+        </td>
+        <td align="right" style="padding:10px 12px;border-bottom:1px solid ${C.line};white-space:nowrap;">
+          <div style="font:700 13px/1.2 Arial,Helvetica,sans-serif;color:${C.ink};">${fmt(r.bitis)}</div>
+          <span style="display:inline-block;margin-top:4px;padding:2px 9px;border-radius:20px;background:${t.bg};color:${t.fg};font:600 11px/1.4 Arial,Helvetica,sans-serif;">${t.lbl}</span>
+        </td>
+      </tr>`;}).join('');
+    return `
+      <tr><td style="padding:22px 24px 6px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="font:700 13px/1 Arial,Helvetica,sans-serif;color:${col};letter-spacing:.5px;text-transform:uppercase;">${esc(cat)}</td>
+          <td align="right" style="font:400 12px/1 Arial,Helvetica,sans-serif;color:${C.faint};">${g.length} kayıt</td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="padding:6px 24px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:10px;overflow:hidden;">${rows}</table>
+      </td></tr>`;
+  };
+
+  const iadeBlock = (s.includeIade) ? `
+    <tr><td style="padding:26px 24px 6px;">
+      <div style="font:700 13px/1 Arial,Helvetica,sans-serif;color:${C.danger};letter-spacing:.5px;text-transform:uppercase;">Filo İade · Bekleyen İşlemler</div>
+    </td></tr>
+    <tr><td style="padding:6px 24px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:10px;overflow:hidden;">
+      ${iade.length?iade.map(k=>{const eks=[!k.iade?.gpsSokuldu&&'GPS sökülecek',!k.iade?.hgsIptal&&'HGS iptal',!k.iade?.uttsDemonte&&'UTTS demonte'].filter(Boolean).join(' · ');return `
+        <tr><td style="padding:10px 12px;border-bottom:1px solid ${C.line};border-left:3px solid ${C.danger};">
+          <div style="font:700 14px/1.2 Arial,Helvetica,sans-serif;color:${C.ink};">${esc(k.plaka)} <span style="font-weight:400;color:${C.muted};font-size:12px;">${esc(k.firma)}</span></div>
+          <div style="font:600 12px/1.4 Arial,Helvetica,sans-serif;color:${C.danger};padding-top:3px;">${esc(eks)}</div>
+        </td></tr>`;}).join(''):`<tr><td style="padding:14px 12px;font:400 13px/1 Arial,Helvetica,sans-serif;color:${C.faint};">Bekleyen iade işlemi yok.</td></tr>`}
+      </table>
+    </td></tr>` : '';
+
+  const equipBlock = (s.equipmentAlerts) ? `
+    <tr><td style="padding:26px 24px 6px;">
+      <div style="font:700 13px/1 Arial,Helvetica,sans-serif;color:${C.warn};letter-spacing:.5px;text-transform:uppercase;">Ekipman · Takılmayı Bekleyenler</div>
+    </td></tr>
+    <tr><td style="padding:6px 24px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:10px;overflow:hidden;">
+      ${equip.length?equip.map(e=>`
+        <tr><td style="padding:10px 12px;border-bottom:1px solid ${C.line};border-left:3px solid ${C.warn};">
+          <div style="font:700 14px/1.2 Arial,Helvetica,sans-serif;color:${C.ink};">${esc(e.plaka)} <span style="font-weight:400;color:${C.muted};font-size:12px;">${esc(e.arac)} · ${esc(e.firma)}</span></div>
+          <div style="font:600 12px/1.4 Arial,Helvetica,sans-serif;color:${C.warn};padding-top:3px;">${e.eksik.map(x=>x+' takılmadı').join(' · ')}</div>
+        </td></tr>`).join(''):`<tr><td style="padding:14px 12px;font:400 13px/1 Arial,Helvetica,sans-serif;color:${C.faint};">Tüm aktif kiralıkların ekipmanı tamam.</td></tr>`}
+      </table>
+    </td></tr>` : '';
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;padding:0;background:${C.paper};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.paper};padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#FFFFFF;border:1px solid ${C.line};border-radius:16px;overflow:hidden;">
+        <!-- header -->
+        <tr><td style="background:${C.petrol};padding:22px 24px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="font:700 18px/1.1 Arial,Helvetica,sans-serif;color:#FFFFFF;">Sigorta &amp; Filo Takip<div style="font:400 12px/1.4 Arial,Helvetica,sans-serif;color:#BFE0DE;padding-top:4px;">${esc(s.senderName||'')}</div></td>
+            <td align="right" style="font:400 12px/1.5 Arial,Helvetica,sans-serif;color:#BFE0DE;white-space:nowrap;">${dStr}</td>
+          </tr></table>
+        </td></tr>
+        <!-- summary -->
+        <tr><td style="padding:20px 20px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            ${chip(exp,'Süresi geçen',C.danger)}${chip(soon,'≤ 30 gün',C.danger)}${chip(warn,'31–60 gün',C.warn)}${chip(ren.length,'Toplam',C.petrol)}
+          </tr></table>
+        </td></tr>
+        <tr><td style="padding:14px 24px 2px;"><div style="font:700 15px/1 Arial,Helvetica,sans-serif;color:${C.ink};">Yaklaşan Yenilemeler <span style="font-weight:400;color:${C.faint};font-size:12px;">(kategori eşiğine göre)</span></div></td></tr>
+        ${ren.length?['Özmal','Kiralık','Konut','Şirket'].map(section).join(''):`<tr><td style="padding:10px 24px 0;"><div style="font:400 13px/1 Arial,Helvetica,sans-serif;color:${C.faint};padding:18px;border:1px dashed ${C.line};border-radius:10px;text-align:center;">Eşiği geçen yaklaşan yenileme yok.</div></td></tr>`}
+        ${equipBlock}
+        ${iadeBlock}
+        <!-- footer -->
+        <tr><td style="padding:26px 24px 24px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="border-top:1px solid ${C.line};padding-top:14px;font:400 11px/1.6 Arial,Helvetica,sans-serif;color:${C.faint};">
+            Bu otomatik rapor <b style="color:${C.muted};">Sigorta &amp; Filo Takip</b> uygulamasından oluşturulmuştur. Gönderim sıklığı: ${esc(freqText(s))}.<br>Renk kodu: <span style="color:${C.danger};">●</span> ≤30 gün/geçmiş · <span style="color:${C.warn};">●</span> 31–60 gün · <span style="color:${C.ok};">●</span> uzak.
+          </td></tr></table>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table></body></html>`;
+}
+
+// düz metin (mailto için)
+function buildReportText(){
+  const {ren,equip,iade,s}=reportData();
+  const d=new Date().toLocaleDateString('tr-TR',{day:'2-digit',month:'long',year:'numeric'});
+  let t=`SİGORTA & FİLO TAKİP — RAPOR\n${d} · ${s.senderName||''}\n`;
+  t+=`\n${'='.repeat(46)}\nYAKLAŞAN YENİLEMELER (kategori eşiğine göre)\n${'='.repeat(46)}\n`;
+  if(!ren.length) t+='\n  Eşiği geçen yenileme yok.\n';
+  ['Özmal','Kiralık','Konut','Şirket'].forEach(cat=>{ const g=ren.filter(r=>r.kategori===cat); if(!g.length)return;
+    t+=`\n[${cat}]\n`;
+    g.forEach(r=>{ const dl=daysLeft(r.bitis); const flag=dl<0?' !! SÜRESİ GEÇTİ':dl<=7?' ! ACİL':''; t+=`  - ${r.baslik} | ${r.tur} | ${fmt(r.bitis)} (${dl<0?Math.abs(dl)+' gün geçti':dl+' gün'})${flag}\n    ${r.alt||''}\n`; });
+  });
+  if(s.equipmentAlerts){ t+=`\n${'='.repeat(46)}\nEKİPMAN — TAKILMAYI BEKLEYEN\n${'='.repeat(46)}\n`;
+    if(!equip.length) t+='\n  Tüm aktif kiralıkların ekipmanı tamam.\n';
+    equip.forEach(e=>{ t+=`  - ${e.plaka} (${e.firma}) — ${e.eksik.map(x=>x+' takılmadı').join(', ')}\n`; });
+  }
+  if(s.includeIade){ t+=`\n${'='.repeat(46)}\nFİLO İADE — BEKLEYEN\n${'='.repeat(46)}\n`;
+    if(!iade.length) t+='\n  Bekleyen iade işlemi yok.\n';
+    iade.forEach(k=>{ const i=k.iade||{}; const eks=[!i.gpsSokuldu&&'GPS sökülecek',!i.hgsIptal&&'HGS iptal',!i.uttsDemonte&&'UTTS demonte'].filter(Boolean).join(', '); t+=`  - ${k.plaka} (${k.firma}) — ${eks}\n`; });
+  }
+  t+=`\n${'-'.repeat(46)}\nSigorta & Filo Takip · ${freqText(s)}`;
+  return t;
+}
+function repSubject(){ return `Sigorta & Filo Raporu — ${new Date().toLocaleDateString('tr-TR')}`; }
+function copyHTML(){
+  const html=buildReportHTML();
+  try{
+    const item=new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([buildReportText()],{type:'text/plain'})});
+    navigator.clipboard.write([item]).then(()=>toast('HTML mail kopyalandı — maile yapıştırın','clipboard-check'))
+      .catch(()=>{navigator.clipboard.writeText(html);toast('Kopyalandı (HTML kaynağı)','copy');});
+  }catch(e){ navigator.clipboard.writeText(html); toast('Kopyalandı (HTML kaynağı)','copy'); }
+}
+function openReport(){ const w=window.open('','_blank'); w.document.write(buildReportHTML()); w.document.close(); }
+function mailtoReport(){ const s=Store.settings(); const params=[]; if(s.cc)params.push('cc='+encodeURIComponent(s.cc)); params.push('subject='+encodeURIComponent(repSubject())); params.push('body='+encodeURIComponent(buildReportText())); window.location.href=`mailto:${encodeURIComponent(s.to||'')}?${params.join('&')}`; }
+
+/* ---------- AYARLAR ---------- */
+function renderAyarlar(){
+  const s=Store.settings();
+  const opt=(v,cur,lbl)=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${lbl}</option>`;
+  $('#view').innerHTML=`
+    <div class="max-w-2xl mx-auto space-y-5">
+
+      <div class="bg-surface border border-line rounded-xl p-5">
+        <h2 class="font-brand font-bold mb-1 flex items-center gap-2"><i data-lucide="mail" class="w-4 h-4 text-petrol"></i> Rapor & Mail Ayarları</h2>
+        <p class="text-[13px] text-muted mb-4">Otomatik raporun kime, ne sıklıkta, hangi saatte ve neleri kapsayacağını belirleyin. Bu ayarları hem uygulama içi rapor hem de otomasyon (Apps Script) kullanır.</p>
+
+        <label class="flex items-center gap-2 text-sm font-medium mb-4 cursor-pointer">
+          <input id="set-enabled" type="checkbox" ${s.enabled?'checked':''} class="w-4 h-4 rounded border-line accent-petrol"> Otomatik rapor aktif
+        </label>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-[12px] font-medium text-muted mb-1">Ana alıcılar — To (virgülle)</label>
+            <input id="set-to" value="${esc(s.to)}" placeholder="onder@firma.com, muhasebe@firma.com" class="w-full px-3 py-2 text-sm border border-line rounded-lg">
+          </div>
+          <div>
+            <label class="block text-[12px] font-medium text-muted mb-1">CC — bilgi (virgülle)</label>
+            <input id="set-cc" value="${esc(s.cc)}" placeholder="yonetim@firma.com" class="w-full px-3 py-2 text-sm border border-line rounded-lg">
+          </div>
+
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[12px] font-medium text-muted mb-1">Sıklık</label>
+              <select id="set-freq" onchange="toggleFreqFields()" class="w-full px-3 py-2 text-sm border border-line rounded-lg bg-white">
+                ${opt('daily',s.frequency,'Her gün')}${opt('everyN',s.frequency,'X günde bir')}${opt('weekly',s.frequency,'Haftalık')}
+              </select>
+            </div>
+            <div id="wrap-everyN" class="${s.frequency==='everyN'?'':'hidden'}">
+              <label class="block text-[12px] font-medium text-muted mb-1">Kaç günde bir</label>
+              <input id="set-everyN" type="number" min="1" value="${esc(s.everyNDays)}" class="w-full px-3 py-2 text-sm border border-line rounded-lg tnum">
+            </div>
+            <div id="wrap-weekday" class="${s.frequency==='weekly'?'':'hidden'}">
+              <label class="block text-[12px] font-medium text-muted mb-1">Gün</label>
+              <select id="set-weekday" class="w-full px-3 py-2 text-sm border border-line rounded-lg bg-white">
+                ${['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'].map((d,i)=>opt(i,s.weekday,d)).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[12px] font-medium text-muted mb-1">Saat</label>
+              <input id="set-time" type="time" value="${esc(s.time)}" class="w-full px-3 py-2 text-sm border border-line rounded-lg tnum">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[12px] font-medium text-muted mb-1">Gönderen adı</label>
+            <input id="set-sender" value="${esc(s.senderName)}" class="w-full px-3 py-2 text-sm border border-line rounded-lg">
+          </div>
+
+          <div>
+            <label class="block text-[12px] font-medium text-muted mb-1">Mailde "Uygulamayı indir / aç" bağlantısı</label>
+            <input id="set-appurl" value="${esc(s.appUrl||'')}" placeholder="https://... (uygulama veya .exe indirme adresi)" class="w-full px-3 py-2 text-sm border border-line rounded-lg">
+            <p class="text-[11px] text-faint mt-1">Boş bırakılırsa mailde buton görünmez. Uygulamayı yayınladığınızda/exe oluşturduğunuzda buraya adresini yapıştırın.</p>
+          </div>
+
+          <div class="pt-3 mt-1 border-t border-line">
+            <div class="text-[11px] uppercase tracking-wide text-faint mb-1">Bildirim Eşikleri</div>
+            <p class="text-[12px] text-muted mb-3">Her tür için "kaç gün kala" bildirim başlasın. Örn. sözleşme 60, muayene 30, sigorta/kasko 7.</p>
+            <div class="grid sm:grid-cols-2 gap-3">
+              ${LEAD_META.map(([k,l,ic])=>`
+                <div class="flex items-center gap-2.5 border border-line rounded-lg px-3 py-2">
+                  <i data-lucide="${ic}" class="w-4 h-4 text-faint shrink-0"></i>
+                  <label class="text-[13px] flex-1 leading-tight">${l}</label>
+                  <input id="lead-${k}" type="number" min="0" value="${esc((s.leadTimes||{})[k])}" class="w-16 px-2 py-1 text-sm border border-line rounded-md tnum text-right">
+                  <span class="text-[11px] text-faint">gün</span>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 text-sm cursor-pointer pt-2">
+            <input id="set-equip" type="checkbox" ${s.equipmentAlerts?'checked':''} class="w-4 h-4 rounded border-line accent-petrol"> Yeni araçlarda GPS/HGS/UTTS takılana kadar ekipman bildir
+          </label>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input id="set-iade" type="checkbox" ${s.includeIade?'checked':''} class="w-4 h-4 rounded border-line accent-petrol"> Bekleyen filo iade işlemlerini rapora ekle
+          </label>
+        </div>
+
+        <button onclick="saveReportSettings()" class="mt-5 flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-petrol text-white rounded-lg hover:bg-petroldk"><i data-lucide="save" class="w-4 h-4"></i> Ayarları kaydet</button>
+      </div>
+
+      <div class="bg-surface border border-line rounded-xl p-5">
+        <h2 class="font-brand font-bold mb-1">Veri Yedekleme</h2>
+        <p class="text-[13px] text-muted mb-4">Veriler Supabase bulutunda güvende ve ekiple senkron. Yine de dilediğinizde anlık bir kopya indirebilirsiniz.</p>
+        <div class="flex gap-2">
+          <button onclick="exportData()" class="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-petrol text-white rounded-lg hover:bg-petroldk"><i data-lucide="download" class="w-4 h-4"></i> JSON kopya indir</button>
+        </div>
+      </div>
+
+      <div class="bg-surface border border-line rounded-xl p-5">
+        <h2 class="font-brand font-bold mb-1 flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4 text-ok"></i> Otomatik Gönderim — Aktif</h2>
+        <p class="text-[13px] text-muted leading-relaxed">Günlük rapor, Supabase üzerinde <b>her gün belirlediğiniz saatte</b> sunucu tarafında otomatik gönderilir (cron + Edge Function + Brevo). Bilgisayarınız kapalı olsa bile çalışır. Buradaki sıklık, saat ve alıcı ayarlarını değiştirmeniz yeterli; gerisi otomatik.</p>
+      </div>
+    </div>`;
+}
+function toggleFreqFields(){ const f=$('#set-freq').value; $('#wrap-everyN').classList.toggle('hidden',f!=='everyN'); $('#wrap-weekday').classList.toggle('hidden',f!=='weekly'); }
+function saveReportSettings(){
+  const lead={}; LEAD_META.forEach(([k])=>{ lead[k]=Math.max(0,Number($('#lead-'+k).value)||0); });
+  Store.saveSettings({
+    enabled:$('#set-enabled').checked,
+    to:$('#set-to').value.trim(), cc:$('#set-cc').value.trim(),
+    frequency:$('#set-freq').value, everyNDays:Number($('#set-everyN').value)||1,
+    weekday:Number($('#set-weekday').value)||0, time:$('#set-time').value||'09:00',
+    leadTimes:lead, equipmentAlerts:$('#set-equip').checked, includeIade:$('#set-iade').checked,
+    senderName:$('#set-sender').value.trim(), appUrl:$('#set-appurl').value.trim(),
+  });
+  buildNav(); $$('.navbtn').forEach(b=>b.classList.toggle('nav-active',b.dataset.route==='ayarlar')); lucide.createIcons();
+  toast('Bildirim & rapor ayarları kaydedildi','save');
+}
+function exportData(){ const blob=new Blob([Store.export()],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`filo-sigorta-yedek-${new Date().toISOString().slice(0,10)}.json`; a.click(); toast('Kopya indirildi','download'); }
+function delGeneric(col,id){ if(!confirm('Kayıt silinsin mi?'))return; Store.remove(col,id); toast('Silindi','trash-2'); go(state.route.split('/')[0]); }
+
+/* ============================================================
+   6. FORMLAR (modal)
+   ============================================================ */
+let _onSave=null;
+function openModal(title,fieldsHTML,onSave){
+  $('#modal-title').textContent=title;
+  $('#modal-form').innerHTML=fieldsHTML;
+  _onSave=onSave;
+  $('#modal').showModal();
+  lucide.createIcons();
+  $('#modal-form').querySelector('input,select,textarea')?.focus();
+}
+function closeModal(){ $('#modal').close(); _onSave=null; }
+$('#modal-save').onclick=()=>{ if(_onSave) _onSave(); };
+$('#modal-form').addEventListener('submit',e=>{e.preventDefault(); if(_onSave)_onSave();});
+
+// alan üreticileri
+function fText(name,label,val='',opts={}){ return `<div><label class="block text-[12px] font-medium text-muted mb-1">${label}</label><input name="${name}" value="${esc(val)}" ${opts.req?'required':''} placeholder="${opts.ph||''}" class="w-full px-3 py-2 text-sm border border-line rounded-lg"></div>`; }
+function fDate(name,label,val=''){ return `<div><label class="block text-[12px] font-medium text-muted mb-1">${label}</label><input type="date" name="${name}" value="${esc(val)}" class="w-full px-3 py-2 text-sm border border-line rounded-lg tnum"></div>`; }
+function fNum(name,label,val=''){ return `<div><label class="block text-[12px] font-medium text-muted mb-1">${label}</label><input type="number" step="0.01" name="${name}" value="${esc(val)}" class="w-full px-3 py-2 text-sm border border-line rounded-lg tnum"></div>`; }
+function fSel(name,label,val,options){ return `<div><label class="block text-[12px] font-medium text-muted mb-1">${label}</label><select name="${name}" class="w-full px-3 py-2 text-sm border border-line rounded-lg bg-white">${options.map(o=>`<option value="${esc(o)}" ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`; }
+function fArea(name,label,val=''){ return `<div><label class="block text-[12px] font-medium text-muted mb-1">${label}</label><textarea name="${name}" rows="2" class="w-full px-3 py-2 text-sm border border-line rounded-lg">${esc(val)}</textarea></div>`; }
+function fCheck(name,label,val){ return `<label class="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" name="${name}" ${val?'checked':''} class="w-4 h-4 rounded border-line accent-petrol"> ${label}</label>`; }
+function grid(...f){ return `<div class="grid sm:grid-cols-2 gap-3">${f.join('')}</div>`; }
+function fd(){ const o={}; new FormData($('#modal-form')).forEach((v,k)=>o[k]=v); $$('#modal-form input[type=checkbox]').forEach(c=>o[c.name]=c.checked); return o; }
+
+/* --- Araç (kimlik) --- */
+function formArac(id){
+  const a=id?Store.get('araclar',id):{};
+  openModal(id?'Aracı Düzenle':'Yeni Araç',
+    grid(fText('plaka','Plaka',a.plaka,{req:1,ph:'35ABC123'}),fText('model','Model Yılı',a.model,{ph:'2024'}))
+    +grid(fText('marka','Marka',a.marka,{ph:'FORD'}),fText('cins','Cins / Tip',a.cins,{ph:'TRANSIT'}))
+    +fText('tescil','Tescil Belge Seri No',a.tescil,{ph:'FO901810'}),
+    ()=>{ const d=fd(); if(!d.plaka){toast('Plaka zorunlu','x');return;} const item=id?{...a,...d}:{...d,trafik:null,kasko:null,imm:null,muayene:null}; Store.upsert('araclar',item); closeModal(); toast(id?'Güncellendi':'Araç eklendi'); go(id?`arac/${id}`:'araclar'); });
+}
+function delArac(id){ if(!confirm('Araç ve tüm poliçe/muayene kayıtları silinsin mi?'))return; Store.remove('araclar',id); toast('Araç silindi','trash-2'); go('araclar'); }
+
+/* --- Poliçe (trafik/kasko/imm) --- */
+function formPolice(id,k){
+  const a=Store.get('araclar',id); const p=a[k]||{}; const titles={trafik:'Trafik Sigortası',kasko:'Kasko',imm:'İhtiyari Mali Mesuliyet'};
+  openModal(`${a.plaka} · ${titles[k]}`,
+    fText('acente','Acente',p.acente)
+    +grid(fText('sirket','Sigorta Şirketi',p.sirket),fText('policeNo','Poliçe No',p.policeNo))
+    +grid(fDate('baslama','Başlama Tarihi',p.baslama),fDate('bitis','Bitiş Tarihi',p.bitis))
+    +fText('sbm','SBM Tramer No',p.sbm),
+    ()=>{ a[k]=fd(); Store.upsert('araclar',a); closeModal(); toast('Poliçe kaydedildi'); state.aracTab=k; go(`arac/${id}`); });
+}
+function formMuayene(id){
+  const a=Store.get('araclar',id); const p=a.muayene||{};
+  openModal(`${a.plaka} · Muayene`,
+    grid(fDate('baslama','Başlama / Son Muayene',p.baslama),fDate('bitis','Bitiş / Sonraki Muayene',p.bitis))
+    +fArea('not','Muayene Notu',p.not)
+    +fCheck('ilk','İlk muayene (sıfır araç)',p.ilk),
+    ()=>{ a.muayene=fd(); Store.upsert('araclar',a); closeModal(); toast('Muayene kaydedildi'); state.aracTab='muayene'; go(`arac/${id}`); });
+}
+function delPol(id,k){ if(!confirm('Bu kayıt silinsin mi?'))return; const a=Store.get('araclar',id); a[k]=null; Store.upsert('araclar',a); toast('Silindi','trash-2'); go(`arac/${id}`); }
+
+/* --- Kiralık --- */
+function formKiralik(id){
+  const k=id?Store.get('kiralik',id):{firma:'Osmanlı Filo',gps:'Mevcut',utts:'Montaj Yapıldı',hgsYapildi:true,hgsKaynak:'Banka (Ziraat 5001)',durum:'Aktif',iade:{}};
+  openModal(id?`${k.plaka} · Kiralık`:'Yeni Kiralık Araç',
+    grid(fText('plaka','Plaka',k.plaka,{req:1}),fSel('firma','Kiralama Firması',k.firma,['Osmanlı Filo','VDF Filo']))
+    +grid(fText('marka','Marka',k.marka),fText('model','Model',k.model))
+    +grid(fDate('baslama','Başlama',k.baslama),fDate('bitis','Bitiş',k.bitis))
+    +grid(fText('vade','Vade',k.vade,{ph:'36 Ay'}),fNum('fiyat',"KDV'siz Fiyat (₺)",k.fiyat))
+    +`<div class="pt-2 mt-1 border-t border-line text-[11px] uppercase tracking-wide text-faint">Ekipman</div>`
+    +grid(fSel('gps','GPS',k.gps,['Mevcut','Yok','Gerekli Değil']),fSel('utts','UTTS',k.utts,['Montaj Yapıldı','Yapılmadı','Gerekli Değil']))
+    +grid(fSel('hgsKaynak','HGS Kaynağı',k.hgsKaynak,['Banka (Ziraat 5001)','Filo (VDF Filo)','Filo (Osmanlı Filo)','Gerekli Değil','Yok']),fSel('durum','Durum',k.durum,['Aktif','Bitti']))
+    +fArea('ekDurum','Ek Durum',k.ekDurum)
+    +fArea('notlar','Notlar',k.notlar),
+    ()=>{ const d=fd(); if(!d.plaka){toast('Plaka zorunlu','x');return;} d.fiyat=d.fiyat?Number(d.fiyat):null; d.hgsYapildi=d.hgsKaynak!=='Yok'; const item=id?{...k,...d}:{...d,iade:{gpsSokuldu:false,hgsIptal:false,uttsDemonte:false}}; Store.upsert('kiralik',item); closeModal(); toast(id?'Güncellendi':'Kiralık eklendi'); go('kiralik'); });
+}
+
+/* --- Konut --- */
+function formKonut(id){
+  const k=id?Store.get('konut',id):{tur:'KONUT (YUVAM) SİGORTASI'};
+  openModal(id?'Konut Poliçesini Düzenle':'Yeni Konut Poliçesi',
+    grid(fText('isim','İsim (kim adına)',k.isim,{req:1}),fSel('tur','Tür',k.tur,['KONUT (YUVAM) SİGORTASI','DASK DOĞAL AFET SİGORTASI','Diğer']))
+    +grid(fText('sirket','Sigorta Şirketi',k.sirket),fText('policeNo','Poliçe No',k.policeNo))
+    +fText('acente','Acente',k.acente)
+    +grid(fDate('baslama','Başlama',k.baslama),fDate('bitis','Bitiş',k.bitis)),
+    ()=>{ const d=fd(); if(!d.isim){toast('İsim zorunlu','x');return;} Store.upsert('konut',id?{...k,...d}:d); closeModal(); toast(id?'Güncellendi':'Eklendi'); go('konut'); });
+}
+
+/* --- Şirket --- */
+function formSirket(id){
+  const s=id?Store.get('sirket',id):{};
+  openModal(id?'İşyeri Sigortasını Düzenle':'Yeni İşyeri Sigortası',
+    grid(fText('fabrika','Fabrika / İşyeri',s.fabrika,{req:1}),fText('adres','Adres',s.adres))
+    +fArea('aciklama','Açıklama',s.aciklama)
+    +grid(fDate('baslama','Başlama',s.baslama),fDate('bitis','Bitiş',s.bitis)),
+    ()=>{ const d=fd(); if(!d.fabrika){toast('Fabrika adı zorunlu','x');return;} Store.upsert('sirket',id?{...s,...d}:d); closeModal(); toast(id?'Güncellendi':'Eklendi'); go('sirket'); });
+}
+
+/* ============================================================
+   7. KİMLİK DOĞRULAMA & BAŞLATMA
+   ============================================================ */
+function mapUsername(u){ u=(u||'').trim().toLowerCase(); return u.includes('@') ? u : (u+'@allyfilo.app'); }
+
+async function submitLogin(){
+  const btn=$('#login-btn'); const err=$('#login-error');
+  const user=$('#login-user').value, pass=$('#login-pass').value;
+  if(!user||!pass){ err.textContent='Kullanıcı adı ve şifre gerekli.'; err.classList.remove('hidden'); return; }
+  btn.disabled=true; btn.innerHTML='<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Giriş yapılıyor…'; lucide.createIcons();
+  const { error } = await sb.auth.signInWithPassword({ email:mapUsername(user), password:pass });
+  if(error){
+    err.textContent = 'Giriş başarısız. Kullanıcı adı veya şifre hatalı.';
+    err.classList.remove('hidden');
+    btn.disabled=false; btn.innerHTML='<i data-lucide="log-in" class="w-4 h-4"></i> Giriş yap'; lucide.createIcons();
+    return;
+  }
+  err.classList.add('hidden');
+  await afterLogin();
+}
+
+async function doLogout(){ try{ await sb.auth.signOut(); }catch(e){} location.reload(); }
+
+async function afterLogin(){
+  $('#login-overlay').classList.add('hidden');
+  $('#app-shell').classList.remove('hidden');
+  try{
+    await Store.loadAll();
+  }catch(e){
+    toast('Veri yüklenemedi: '+(e.message||e),'x');
+  }
+  buildNav();
+  go('panel');
+  lucide.createIcons();
+}
+
+async function boot(){
+  sb = window.supabase.createClient(SB_URL, SB_KEY);
+  // global olay dinleyicileri (kabuk her zaman DOM'da)
+  document.addEventListener('click',e=>{ const b=e.target.closest('.navbtn'); if(b){ state.search=''; const gs=$('#global-search'); if(gs) gs.value=''; go(b.dataset.route); } });
+  $('#global-search').addEventListener('input',e=>{ state.search=e.target.value; const base=state.route.split('/')[0]; if(['araclar','kiralik','konut','sirket'].includes(base)) go(base); });
+  $('#login-pass').addEventListener('keydown',e=>{ if(e.key==='Enter') submitLogin(); });
+  $('#login-user').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#login-pass').focus(); });
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session){ await afterLogin(); }
+  else { $('#login-overlay').classList.remove('hidden'); $('#login-user').focus(); }
+  lucide.createIcons();
+}
+boot();
+</script>
+</body>
+</html>

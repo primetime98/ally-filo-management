@@ -1,0 +1,46 @@
+{
+  "name": "ally-filo-management",
+  "productName": "Ally Filo Management",
+  "version": "1.0.0",
+  "description": "Yenerer / Panzercrom — Filo & Sigorta Takip",
+  "author": "Atakan Kocaman",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "publish": "electron-builder --win --x64 --publish always"
+  },
+  "build": {
+    "appId": "com.allyfilo.management",
+    "productName": "Ally Filo Management",
+    "files": [
+      "main.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "AllyFiloManagement-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Ally Filo Management"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "primetime98",
+        "repo": "ally-filo-management"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^42.3.3",
+    "electron-builder": "^26.8.1",
+    "electron-updater": "^6.3.9"
+  }
+}
